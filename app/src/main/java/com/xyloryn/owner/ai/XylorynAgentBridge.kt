@@ -39,7 +39,7 @@ object XylorynAgentBridge {
     ): AgentResponse {
         val cleanKey = geminiApiKey.trim()
         if (cleanKey.isNotEmpty()) {
-            val cloudResult = callGeminiAgent(
+            val (cloudResult, errorMsg) = callGeminiAgent(
                 apiKey = cleanKey,
                 query = query,
                 language = language,
@@ -49,6 +49,20 @@ object XylorynAgentBridge {
                 relevantKnowledge = relevantKnowledge
             )
             if (cloudResult != null) return cloudResult
+
+            val fallback = runLocalKnowledgeAgent(
+                query = query,
+                language = language,
+                status = status,
+                notifications = notifications,
+                relevantKnowledge = relevantKnowledge
+            )
+            val errNote = if (language == AppLanguage.AR) {
+                "\n\n(ملاحظة: تعذر الاتصال بـ Gemini API: ${errorMsg ?: "تحقق من المفتاح أو الإنترنت"} — تم الرد من قاعدة المعرفة المحلية)."
+            } else {
+                "\n\n(Note: Gemini API unavailable: ${errorMsg ?: "check key/network"} — answered from Local Knowledge DB)."
+            }
+            return fallback.copy(replyText = fallback.replyText + errNote)
         }
 
         return runLocalKnowledgeAgent(
@@ -68,92 +82,98 @@ object XylorynAgentBridge {
         status: VehicleStatusData,
         notifications: List<OwnerNotification>,
         relevantKnowledge: List<KnowledgeEntry>
-    ): AgentResponse? = withContext(Dispatchers.IO) {
-        runCatching {
-            val endpoint =
-                "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=$apiKey"
-            val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                connectTimeout = 10000
-                readTimeout = 15000
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+    ): Pair<AgentResponse?, String?> = withContext(Dispatchers.IO) {
+        val kbText = if (relevantKnowledge.isEmpty()) {
+            "No records found."
+        } else {
+            relevantKnowledge.joinToString("\n") {
+                "- [${it.category}] ${it.title}: ${it.content}"
             }
+        }
 
-            val kbText = if (relevantKnowledge.isEmpty()) {
-                "No custom records found."
-            } else {
-                relevantKnowledge.joinToString("\n") {
-                    "- [${it.category}] ${it.title}: ${it.content}"
-                }
-            }
+        val systemPrompt = """
+            You are XYLORYN AI, the intelligent owner agent for XYLORYN SUPER EDITION SP (Demo/Simulation mode).
+            Reply in the user's language (${language.nativeLabel} / code=${language.code}), concisely and helpfully.
+            Owner: $ownerName | Demo VIN: XYL-SP-2026-0001
+            Live Vehicle State:
+            - Doors: ${if (status.doorsLocked) "LOCKED" else "UNLOCKED"}
+            - Headlights/DRL/Taillights: ${if (status.headlightsOn) "ON" else "OFF"}
+            - Climate: ${if (status.climateActive) "ON (${status.climateTempC}°C)" else "OFF"}
+            - Fuel: ${status.fuelPercent}% (${status.rangeKm} km) | Battery: ${status.batteryPercent}% (${status.batteryVoltage})
+            - Active Notifications: ${notifications.size}
 
-            val systemPrompt = """
-                You are XYLORYN AI, the intelligent owner agent for XYLORYN SUPER EDITION SP (Demo/Simulation mode).
-                Reply in the user's language (${language.nativeLabel} / code=${language.code}), concisely and helpfully.
-                Owner: $ownerName | Demo VIN: XYL-SP-2026-0001
-                Live Vehicle State:
-                - Doors: ${if (status.doorsLocked) "LOCKED" else "UNLOCKED"}
-                - Headlights/DRL/Taillights: ${if (status.headlightsOn) "ON" else "OFF"}
-                - Climate: ${if (status.climateActive) "ON (${status.climateTempC}°C)" else "OFF"}
-                - Fuel: ${status.fuelPercent}% (${status.rangeKm} km) | Battery: ${status.batteryPercent}% (${status.batteryVoltage})
-                - Active Notifications: ${notifications.size}
+            Knowledge Database Context:
+            $kbText
 
-                Knowledge Database Context:
-                $kbText
+            Agent Control Tags:
+            If the user explicitly asks to lock/unlock doors, turn lights on/off, or turn climate/AC on/off, include ONE or more exact tags at the very end of your reply:
+            [ACTION:LOCK], [ACTION:UNLOCK], [ACTION:LIGHTS_ON], [ACTION:LIGHTS_OFF], [ACTION:CLIMATE_ON], [ACTION:CLIMATE_OFF]
+            Only include an action tag when the user actually requests that vehicle control.
+        """.trimIndent()
 
-                Agent Control Tags:
-                If the user explicitly asks to lock/unlock doors, turn lights on/off, or turn climate/AC on/off, include ONE or more exact tags at the very end of your reply:
-                [ACTION:LOCK], [ACTION:UNLOCK], [ACTION:LIGHTS_ON], [ACTION:LIGHTS_OFF], [ACTION:CLIMATE_ON], [ACTION:CLIMATE_OFF]
-                Only include an action tag when the user actually requests that vehicle control.
-            """.trimIndent()
-
-            val payload = JSONObject().apply {
-                put(
-                    "systemInstruction",
+        val payload = JSONObject().apply {
+            put(
+                "systemInstruction",
+                JSONObject().put(
+                    "parts",
+                    JSONArray().put(JSONObject().put("text", systemPrompt))
+                )
+            )
+            put(
+                "contents",
+                JSONArray().put(
                     JSONObject().put(
                         "parts",
-                        JSONArray().put(JSONObject().put("text", systemPrompt))
+                        JSONArray().put(JSONObject().put("text", query))
                     )
                 )
-                put(
-                    "contents",
-                    JSONArray().put(
-                        JSONObject().put(
-                            "parts",
-                            JSONArray().put(JSONObject().put("text", query))
-                        )
-                    )
-                )
+            )
+        }
+
+        val models = listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash")
+        var lastError: String? = null
+        for (model in models) {
+            val result = runCatching {
+                val endpoint =
+                    "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
+                val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 10000
+                    readTimeout = 15000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                }
+                conn.outputStream.use { os ->
+                    os.write(payload.toString().toByteArray(Charsets.UTF_8))
+                }
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    val errBody = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    conn.disconnect()
+                    lastError = "HTTP $code" + if (errBody.isNotBlank()) " (${errBody.take(80)})" else ""
+                    null
+                } else {
+                    val body = conn.inputStream.bufferedReader().use { it.readText() }
+                    conn.disconnect()
+                    val root = JSONObject(body)
+                    val rawText = root
+                        .optJSONArray("candidates")
+                        ?.optJSONObject(0)
+                        ?.optJSONObject("content")
+                        ?.optJSONArray("parts")
+                        ?.optJSONObject(0)
+                        ?.optString("text")
+                        ?.trim()
+                        .orEmpty()
+                    if (rawText.isEmpty()) null else parseActionTags(rawText, language)
+                }
+            }.getOrElse {
+                lastError = it.message
+                null
             }
-
-            conn.outputStream.use { os ->
-                os.write(payload.toString().toByteArray(Charsets.UTF_8))
-            }
-
-            if (conn.responseCode !in 200..299) {
-                conn.disconnect()
-                return@withContext null
-            }
-
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            conn.disconnect()
-
-            val root = JSONObject(body)
-            val rawText = root
-                .optJSONArray("candidates")
-                ?.optJSONObject(0)
-                ?.optJSONObject("content")
-                ?.optJSONArray("parts")
-                ?.optJSONObject(0)
-                ?.optString("text")
-                ?.trim()
-                .orEmpty()
-
-            if (rawText.isEmpty()) return@withContext null
-
-            parseActionTags(rawText, language)
-        }.getOrNull()
+            if (result != null) return@withContext result to null
+        }
+        null to lastError
     }
 
     private fun parseActionTags(rawText: String, language: AppLanguage): AgentResponse {
@@ -180,6 +200,15 @@ object XylorynAgentBridge {
         )
     }
 
+    private fun normalizeArabic(input: String): String {
+        return input.lowercase()
+            .replace('أ', 'ا')
+            .replace('إ', 'ا')
+            .replace('آ', 'ا')
+            .replace('ة', 'ه')
+            .replace('ى', 'ي')
+    }
+
     private fun runLocalKnowledgeAgent(
         query: String,
         language: AppLanguage,
@@ -187,79 +216,85 @@ object XylorynAgentBridge {
         notifications: List<OwnerNotification>,
         relevantKnowledge: List<KnowledgeEntry>
     ): AgentResponse {
-        val q = query.trim().lowercase()
+        val q = normalizeArabic(query.trim())
 
-        // 1. Check for direct agent control commands
+        // 1. Direct agent control commands
         val actions = mutableListOf<AgentAction>()
         when {
-            q.contains("lock") || q.contains("اقفل") || q.contains("قفل") -> actions.add(AgentAction.LOCK)
-            q.contains("unlock") || q.contains("افتح الابواب") || q.contains("افتح الأبواب") || q.contains("افتح العربيه") || q.contains("افتح العربية") -> actions.add(AgentAction.UNLOCK)
+            q.contains("lock") || q.contains("اقفل العربيه") || q.contains("اقفل السياره") || q.contains("قفل الابواب") -> actions.add(AgentAction.LOCK)
+            q.contains("unlock") || q.contains("افتح الابواب") || q.contains("افتح العربيه") || q.contains("افتح السياره") -> actions.add(AgentAction.UNLOCK)
         }
         when {
-            q.contains("lights off") || q.contains("turn off light") || q.contains("اطفي النور") || q.contains("اقفل النور") || q.contains("إطفاء الإضاءة") -> actions.add(AgentAction.LIGHTS_OFF)
-            q.contains("lights on") || q.contains("turn on light") || q.contains("شغل النور") || q.contains("ولع النور") || q.contains("افتح النور") || q.contains("تشغيل الإضاءة") -> actions.add(AgentAction.LIGHTS_ON)
+            q.contains("lights off") || q.contains("turn off light") || q.contains("اطفي النور") || q.contains("اقفل النور") -> actions.add(AgentAction.LIGHTS_OFF)
+            q.contains("lights on") || q.contains("turn on light") || q.contains("شغل النور") || q.contains("ولع النور") || q.contains("افتح النور") -> actions.add(AgentAction.LIGHTS_ON)
         }
         when {
             q.contains("climate off") || q.contains("ac off") || q.contains("اطفي التكييف") || q.contains("اقفل التكييف") -> actions.add(AgentAction.CLIMATE_OFF)
-            q.contains("climate") || q.contains("ac") || q.contains("تكييف") || q.contains("مكيف") -> actions.add(AgentAction.CLIMATE_ON)
+            q.contains("climate") || q.contains("ac on") || q.contains("شغل التكييف") || q.contains("التكييف") -> actions.add(AgentAction.CLIMATE_ON)
         }
 
         if (actions.isNotEmpty()) {
             val label = formatActionLabel(actions, language)
             val reply = if (language == AppLanguage.AR) {
-                "تم تنفيذ الأمر بنجاح: $label (وضع العرض التجريبي)."
+                "تم تنفيذ الأمر: $label (وضع العرض التجريبي)."
             } else {
                 "Executed vehicle command: $label (Demo mode)."
             }
             return AgentResponse(replyText = reply, actions = actions, actionLabel = label)
         }
 
-        // 2. Check for custom/matching Knowledge DB entry
-        val bestMatch = relevantKnowledge.firstOrNull { !it.isBuiltIn } ?: relevantKnowledge.firstOrNull()
-        if (bestMatch != null && !bestMatch.isBuiltIn) {
-            val prefix = if (language == AppLanguage.AR) "من قاعدة بيانات XYLORYN" else "From XYLORYN Knowledge DB"
-            return AgentResponse(
-                replyText = "$prefix (${bestMatch.title}):\n${bestMatch.content}"
-            )
+        // 1.5 Greeting handler
+        val isGreeting = q in listOf("hello", "hi", "hey", "hola", "bonjour", "hallo", "اهلا", "مرحبا", "السلام عليكم", "ازيك", "هلو") ||
+            q.startsWith("hello ") || q.startsWith("hi ") || q.startsWith("السلام عليكم")
+        if (isGreeting) {
+            val greetReply = if (language == AppLanguage.AR) {
+                "أهلاً بيك! أنا مساعد XYLORYN AI. اسألني عن سيارة XYLORYN SUPER EDITION SP، أو اطلب مني قفل السيارة أو تشغيل الإضاءة أو التكييف."
+            } else {
+                "Hello! I'm XYLORYN AI. Ask me anything about XYLORYN SUPER EDITION SP, or command me to lock/unlock the car, control lights, or toggle climate."
+            }
+            return AgentResponse(replyText = greetReply)
         }
 
-        // 3. Built-in localized status & knowledge fallback
-        val isSpecs = q.contains("spec") || q.contains("engine") || q.contains("rotary") || q.contains("مواصفات") || q.contains("محرك") || q.contains("规格") || q.contains("moteur") || q.contains("motor")
-        val isNav = q.contains("nav") || q.contains("tab") || q.contains("page") || q.contains("تنقل") || q.contains("صفح") || q.contains("导航") || q.contains("aller") || q.contains("menü")
-        val isNotif = q.contains("notif") || q.contains("alert") || q.contains("warn") || q.contains("تنبيه") || q.contains("إشعار") || q.contains("رسا") || q.contains("通知") || q.contains("alerte") || q.contains("meldung")
-        val isLighting = q.contains("light") || q.contains("door") || q.contains("إضاءة") || q.contains("أبواب") || q.contains("نور") || q.contains("灯光") || q.contains("feu") || q.contains("licht")
-
-        val text = when (language) {
-            AppLanguage.AR -> when {
-                isSpecs -> "مواصفات XYLORYN SUPER EDITION SP (عرض تجريبي): محرك دوار ثلاثي الدوار (3-Rotor Wankel)، هيكل أحادي من ألياف الكربون، فرامل كربون-سيراميك. الوقود الحالي ${status.fuelPercent}% (${status.rangeKm} كم) والبطارية ${status.batteryPercent}% (${status.batteryVoltage})."
-                isNav -> "يمكنك التنقل عبر الشريط السفلي بين 5 أقسام: الرئيسية (فيديو و9 صور)، المركبة، XYLORYN AI (مع قاعدة المعرفة)، التحكم، والإعدادات."
-                isNotif -> if (notifications.isEmpty()) "لا توجد إشعارات نشطة حالياً." else "لديك ${notifications.size} إشعار(ات) نشطة في تبويب التحكم."
-                isLighting -> "الإضاءة الحالية: ${if (status.headlightsOn) "تعمل" else "مطفأة"}. يمكنك قول \"شغل النور\" أو \"اقفل العربية\" وسأنفذ الأمر فوراً."
-                else -> {
-                    val topKb = relevantKnowledge.firstOrNull()
-                    if (topKb != null) {
-                        "مساعد XYLORYN AI (قاعدة المعرفة المحلية):\n• ${topKb.title}: ${topKb.content}\n\nتقدر كمان تكتبلي أوامر زي \"اقفل العربية\" أو تضيف معلومات جديدة في Knowledge DB أو تضيف Gemini API Key في الإعدادات."
-                    } else {
-                        "أنا وكيل XYLORYN AI المحلي. اسألني عن السيارة، أضف معلوماتك في قاعدة البيانات، أو اطلب مني قفل السيارة أو تشغيل الإضاءة."
-                    }
-                }
+        // 2. Live telemetry / status query
+        val isStatusQuery = q.contains("حاله") || q.contains("بطاريه") || q.contains("وقود") || q.contains("بنزين") ||
+            q.contains("status") || q.contains("fuel") || q.contains("battery") || q.contains("range")
+        if (isStatusQuery) {
+            val statusReply = if (language == AppLanguage.AR) {
+                "حالة XYLORYN SUPER EDITION SP الحالية (Demo):\n" +
+                    "• الأبواب: ${if (status.doorsLocked) "مقفولة" else "مفتوحة"}\n" +
+                    "• الإضاءة: ${if (status.headlightsOn) "تعمل" else "مطفأة"}\n" +
+                    "• الوقود: ${status.fuelPercent}% (مدى ${status.rangeKm} كم)\n" +
+                    "• البطارية: ${status.batteryPercent}% (${status.batteryVoltage})\n" +
+                    "• الإشعارات النشطة: ${notifications.size}"
+            } else {
+                "Current XYLORYN SUPER EDITION SP Status (Demo):\n" +
+                    "• Doors: ${if (status.doorsLocked) "Locked" else "Unlocked"}\n" +
+                    "• Lights: ${if (status.headlightsOn) "ON" else "OFF"}\n" +
+                    "• Fuel: ${status.fuelPercent}% (${status.rangeKm} km range)\n" +
+                    "• Battery: ${status.batteryPercent}% (${status.batteryVoltage})\n" +
+                    "• Active Notifications: ${notifications.size}"
             }
-            else -> when {
-                isSpecs -> "XYLORYN SUPER EDITION SP (Demo): Mid-mounted 3-rotor Wankel rotary powertrain, Obsidian carbon monocoque, carbon-ceramic brakes. Fuel ${status.fuelPercent}% (${status.rangeKm} km range), Battery ${status.batteryPercent}% (${status.batteryVoltage})."
-                isNav -> "The Liquid Glass bottom bar has 5 sections: Home (Video & 9-Photo Showroom), Vehicle, XYLORYN AI (with Knowledge DB), Controls, and Settings."
-                isNotif -> if (notifications.isEmpty()) "No active notifications right now." else "You have ${notifications.size} active notification(s) in Controls."
-                isLighting -> "Lights are currently ${if (status.headlightsOn) "ON" else "OFF"}. You can ask me to \"turn lights on/off\" or \"lock the car\" directly."
-                else -> {
-                    val topKb = relevantKnowledge.firstOrNull()
-                    if (topKb != null) {
-                        "XYLORYN AI Agent (Local Knowledge DB):\n• ${topKb.title}: ${topKb.content}\n\nTip: You can command me (e.g. \"Lock car\", \"Turn lights off\"), add custom entries in Knowledge DB, or add a Gemini API Key in Settings."
-                    } else {
-                        "I am the XYLORYN AI Agent. Ask about specs, add custom entries to Knowledge DB, or command me to lock/unlock the car."
-                    }
-                }
-            }
+            return AgentResponse(replyText = statusReply)
         }
-        return AgentResponse(replyText = text)
+
+        // 3. Return top matching Knowledge DB records directly
+        if (relevantKnowledge.isNotEmpty()) {
+            val topEntries = relevantKnowledge.take(2)
+            val header = if (language == AppLanguage.AR) {
+                "من قاعدة معرفة XYLORYN:"
+            } else {
+                "From XYLORYN Knowledge DB:"
+            }
+            val body = topEntries.joinToString("\n\n") { "• ${it.title}\n${it.content}" }
+            return AgentResponse(replyText = "$header\n\n$body")
+        }
+
+        val fallback = if (language == AppLanguage.AR) {
+            "أنا وكيل XYLORYN AI المحلي. اسألني عن أي جزء في مشروع XYLORYN، أو اطلب قفل السيارة / تشغيل الإضاءة، أو أضف Gemini API Key في الإعدادات للذكاء الكامل."
+        } else {
+            "I am the XYLORYN AI Agent. Ask about any part of the XYLORYN project, command vehicle controls, or add a Gemini API Key in Settings for full generative AI."
+        }
+        return AgentResponse(replyText = fallback)
     }
 
     private fun formatActionLabel(actions: List<AgentAction>, language: AppLanguage): String? {

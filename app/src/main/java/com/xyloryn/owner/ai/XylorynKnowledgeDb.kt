@@ -139,15 +139,23 @@ class XylorynKnowledgeDb(context: Context) :
         writableDatabase.delete(TABLE_NAME, "$COL_ID = ? AND $COL_BUILT_IN = 0", arrayOf(id.toString()))
     }
 
+    private fun normalizeText(s: String): String = s.lowercase()
+        .replace('أ', 'ا')
+        .replace('إ', 'ا')
+        .replace('آ', 'ا')
+        .replace('ة', 'ه')
+        .replace('ى', 'ي')
+
     fun searchRelevant(query: String, limit: Int = 6): List<KnowledgeEntry> {
         val all = getAllEntries()
-        val tokens = query.lowercase()
+        val tokens = normalizeText(query)
             .split(Regex("[\\s،,.!?؟]+"))
+            .map { if (it.startsWith("ال") && it.length > 3) it.drop(2) else it }
             .filter { it.length >= 2 }
         if (tokens.isEmpty()) return all.take(limit)
 
         val scored = all.map { entry ->
-            val haystack = "${entry.title} ${entry.category} ${entry.content}".lowercase()
+            val haystack = normalizeText("${entry.title} ${entry.category} ${entry.content}")
             var score = 0
             tokens.forEach { token ->
                 if (haystack.contains(token)) score += 3

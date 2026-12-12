@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>XYLORYN Web Messenger</title>
+  <title>XYLORYN Web Messenger & APK Sender</title>
   <style>
     :root {
       --bg: #07090e;
-      --glass: rgba(20, 24, 34, 0.78);
+      --glass: rgba(20, 24, 34, 0.82);
       --border: rgba(255, 255, 255, 0.14);
       --accent: #d91e2a;
       --text: #f8fafc;
@@ -27,7 +27,7 @@
     }
     .card {
       width: 100%;
-      max-width: 460px;
+      max-width: 500px;
       background: var(--glass);
       backdrop-filter: blur(20px);
       border: 1px solid var(--border);
@@ -39,7 +39,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
     .brand h1 {
       margin: 0;
@@ -68,15 +68,50 @@
       border: 1px solid var(--border);
       border-radius: 14px;
       color: var(--text);
-      padding: 12px 14px;
+      padding: 11px 14px;
       font-size: 14px;
       outline: none;
     }
     input:focus, select:focus, textarea:focus {
       border-color: var(--accent);
     }
-    textarea { min-height: 110px; resize: vertical; }
-    button {
+    textarea { min-height: 92px; resize: vertical; }
+    .dropzone {
+      margin-top: 6px;
+      border: 1.5px dashed rgba(255, 255, 255, 0.22);
+      border-radius: 14px;
+      padding: 14px;
+      text-align: center;
+      background: rgba(9, 12, 18, 0.55);
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(217, 30, 42, 0.1);
+    }
+    .dropzone input[type="file"] { display: none; }
+    .file-info {
+      margin-top: 8px;
+      font-size: 12px;
+      color: #34d399;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .clear-file {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 3px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      cursor: pointer;
+      width: auto;
+      margin: 0;
+    }
+    button.primary {
       margin-top: 18px;
       width: 100%;
       border: none;
@@ -88,12 +123,13 @@
       padding: 14px;
       cursor: pointer;
     }
-    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    button.primary:disabled { opacity: 0.6; cursor: not-allowed; }
     .status {
       margin-top: 12px;
       font-size: 13px;
       text-align: center;
       min-height: 20px;
+      line-height: 1.4;
     }
     .hint {
       margin-top: 14px;
@@ -107,14 +143,14 @@
   <div class="card">
     <div class="brand">
       <h1>XYLORYN</h1>
-      <span class="badge">WEB → PHONE</span>
+      <span class="badge">WEB → PHONE & APK</span>
     </div>
 
     <label for="channel">Channel ID (must match Settings in your app)</label>
     <input id="channel" type="text" value="xyloryn-sp-owner-2026" />
 
     <label for="title">Title</label>
-    <input id="title" type="text" value="XYLORYN Control" />
+    <input id="title" type="text" value="XYLORYN Update & Message" />
 
     <label for="priority">Priority</label>
     <select id="priority">
@@ -123,48 +159,151 @@
       <option value="4">Priority (Urgent)</option>
     </select>
 
-    <label for="message">Message to Phone</label>
-    <textarea id="message" placeholder="Type your message here..."></textarea>
+    <label for="message">Message / Release Notes</label>
+    <textarea id="message" placeholder="Type a message or update notes for users..."></textarea>
 
-    <button id="sendBtn" onclick="sendMessage()">Send to Phone</button>
+    <label>Attach APK or File (up to 40 MB direct upload)</label>
+    <div id="dropzone" class="dropzone" onclick="document.getElementById('fileInput').click()">
+      <input id="fileInput" type="file" accept=".apk,.zip,*/*" />
+      <div style="font-size: 13px; font-weight: 600;">Click or Drop .APK / File here</div>
+      <div style="font-size: 11px; color: var(--muted); margin-top: 4px;">
+        Accepts files up to 40 MB (note: public ntfy.sh may cap at 15 MB; use URL below if rejected).
+      </div>
+    </div>
+    <div id="fileInfo" class="file-info" style="display:none;">
+      <span id="fileName"></span>
+      <button type="button" class="clear-file" onclick="clearFile(event)">Remove</button>
+    </div>
+
+    <label for="apkUrl">Or Paste APK Download Link (GitHub / Drive / Direct URL)</label>
+    <input id="apkUrl" type="url" placeholder="https://github.com/.../Xyloryn-V5.apk" />
+
+    <button id="sendBtn" class="primary" onclick="sendPayload()">Send to Users</button>
     <div id="status" class="status"></div>
     <div class="hint">
-      Powered by ntfy.sh public relay. Keep your Channel ID private so only you can message your XYLORYN app.
+      Powered by ntfy.sh relay. Direct files &amp; links are delivered to your XYLORYN app channel. Keep your Channel ID private.
     </div>
   </div>
 
   <script>
-    async function sendMessage() {
+    const MAX_DIRECT_BYTES = 40 * 1024 * 1024;
+    let selectedFile = null;
+
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+
+    fileInput.addEventListener("change", (e) => {
+      if (e.target.files.length > 0) setSelectedFile(e.target.files[0]);
+    });
+
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files.length > 0) setSelectedFile(e.dataTransfer.files[0]);
+    });
+
+    function setSelectedFile(file) {
+      selectedFile = file;
+      const mb = (file.size / (1024 * 1024)).toFixed(2);
+      const info = document.getElementById("fileInfo");
+      const nameEl = document.getElementById("fileName");
+      info.style.display = "flex";
+      if (file.size > MAX_DIRECT_BYTES) {
+        nameEl.style.color = "#fbbf24";
+        nameEl.textContent = `${file.name} (${mb} MB) — exceeds 40 MB limit; use URL below.`;
+      } else {
+        nameEl.style.color = "#34d399";
+        nameEl.textContent = `Ready: ${file.name} (${mb} MB)`;
+      }
+    }
+
+    function clearFile(e) {
+      e.stopPropagation();
+      selectedFile = null;
+      fileInput.value = "";
+      document.getElementById("fileInfo").style.display = "none";
+    }
+
+    async function sendPayload() {
       const channel = document.getElementById("channel").value.trim().replace(/\s+/g, "-");
       const title = document.getElementById("title").value.trim() || "XYLORYN";
       const priority = document.getElementById("priority").value;
       const message = document.getElementById("message").value.trim();
+      const apkUrl = document.getElementById("apkUrl").value.trim();
       const status = document.getElementById("status");
       const btn = document.getElementById("sendBtn");
 
-      if (!channel || !message) {
+      if (!channel) {
         status.style.color = "#f87171";
-        status.textContent = "Please enter both a Channel ID and a message.";
+        status.textContent = "Please enter a Channel ID.";
+        return;
+      }
+
+      if (!message && !selectedFile && !apkUrl) {
+        status.style.color = "#f87171";
+        status.textContent = "Enter a message, attach an APK/file, or paste a download link.";
+        return;
+      }
+
+      if (selectedFile && selectedFile.size > MAX_DIRECT_BYTES && !apkUrl) {
+        status.style.color = "#fbbf24";
+        status.textContent = "File is over 40 MB. Please upload it to GitHub/Drive and paste the link below.";
         return;
       }
 
       btn.disabled = true;
       status.style.color = "#94a3b8";
-      status.textContent = "Sending...";
+      status.textContent = selectedFile && selectedFile.size <= MAX_DIRECT_BYTES
+        ? "Uploading file to channel..."
+        : "Sending...";
 
       try {
-        const res = await fetch(`https://ntfy.sh/${encodeURIComponent(channel)}`, {
-          method: "POST",
-          headers: {
-            "Title": title,
-            "Priority": priority
-          },
-          body: message
-        });
+        let res;
+        if (selectedFile && selectedFile.size <= MAX_DIRECT_BYTES) {
+          const msgParam = message || `New file: ${selectedFile.name}`;
+          const qs = new URLSearchParams({
+            title: title,
+            priority: priority,
+            filename: selectedFile.name,
+            message: msgParam
+          }).toString();
+          res = await fetch(`https://ntfy.sh/${encodeURIComponent(channel)}?${qs}`, {
+            method: "PUT",
+            body: selectedFile
+          });
+        } else {
+          const fullBody = [message, apkUrl ? `Download APK: ${apkUrl}` : ""]
+            .filter(Boolean)
+            .join("\n");
+          const payload = {
+            topic: channel,
+            title: title,
+            priority: Number(priority),
+            message: fullBody
+          };
+          if (apkUrl) {
+            payload.click = apkUrl;
+            payload.actions = [{ action: "view", label: "Download APK", url: apkUrl }];
+          }
+          res = await fetch("https://ntfy.sh", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+        }
+
+        if (res.status === 413) throw new Error("Server rejected file size (ntfy.sh public server caps direct uploads around 15 MB). Paste a GitHub/Drive APK link below instead.");
         if (!res.ok) throw new Error("HTTP " + res.status);
         status.style.color = "#34d399";
-        status.textContent = "Sent! Your phone will receive it shortly.";
+        status.textContent = "Sent! Users on this channel will receive it shortly.";
         document.getElementById("message").value = "";
+        document.getElementById("apkUrl").value = "";
+        clearFile(new Event("clear"));
       } catch (err) {
         status.style.color = "#f87171";
         status.textContent = "Failed to send: " + err.message;
