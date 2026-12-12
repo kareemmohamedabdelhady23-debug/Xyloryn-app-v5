@@ -127,8 +127,14 @@ class MainActivity : FragmentActivity() {
                                         )
 
                                         BottomTab.AI -> AiScreen(
+                                            language = uiState.language,
                                             messages = uiState.aiMessages,
+                                            isThinking = uiState.isAiThinking,
+                                            hasCloudKey = uiState.geminiApiKey.isNotBlank(),
+                                            knowledgeEntries = uiState.knowledgeEntries,
                                             onSendMessage = viewModel::sendAiMessage,
+                                            onAddKnowledge = viewModel::addKnowledgeEntry,
+                                            onDeleteKnowledge = viewModel::deleteKnowledgeEntry,
                                             contentPadding = innerPadding
                                         )
 
@@ -155,12 +161,14 @@ class MainActivity : FragmentActivity() {
                                             ownerEmail = uiState.ownerEmail,
                                             webSyncEnabled = uiState.webSyncEnabled,
                                             webChannelId = uiState.webChannelId,
+                                            geminiApiKey = uiState.geminiApiKey,
                                             appearanceMode = uiState.appearanceMode,
                                             themePalette = uiState.themePalette,
                                             language = uiState.language,
                                             biometricEnabled = uiState.biometricEnabled,
                                             onUpdateProfile = viewModel::updateOwnerProfile,
                                             onUpdateWebSync = viewModel::setWebSyncConfig,
+                                            onUpdateGeminiApiKey = viewModel::updateGeminiApiKey,
                                             onSelectAppearanceMode = viewModel::setAppearanceMode,
                                             onSelectThemePalette = viewModel::setThemePalette,
                                             onSelectLanguage = viewModel::setLanguage,

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -24,13 +25,21 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,25 +56,45 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xyloryn.owner.i18n.LocalStrings
 import com.xyloryn.owner.model.AiMessage
+import com.xyloryn.owner.model.AppLanguage
+import com.xyloryn.owner.model.KnowledgeEntry
 import com.xyloryn.owner.ui.theme.LiquidGlassCard
 import com.xyloryn.owner.ui.theme.LiquidGlassPill
 import com.xyloryn.owner.ui.theme.LocalXylorynColors
 
 @Composable
 fun AiScreen(
+    language: AppLanguage,
     messages: List<AiMessage>,
+    isThinking: Boolean,
+    hasCloudKey: Boolean,
+    knowledgeEntries: List<KnowledgeEntry>,
     onSendMessage: (String) -> Unit,
+    onAddKnowledge: (String, String, String) -> Unit,
+    onDeleteKnowledge: (Long) -> Unit,
     contentPadding: PaddingValues
 ) {
     val s = LocalStrings.current
     val colors = LocalXylorynColors.current
     var inputText by remember { mutableStateOf("") }
+    var showDbDialog by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val isAr = language == AppLanguage.AR
 
-    LaunchedEffect(messages.size) {
+    LaunchedEffect(messages.size, isThinking) {
         if (messages.isNotEmpty()) {
             listState.animateScrollToItem(messages.lastIndex)
         }
+    }
+
+    if (showDbDialog) {
+        KnowledgeDbDialog(
+            isAr = isAr,
+            entries = knowledgeEntries,
+            onAdd = onAddKnowledge,
+            onDelete = onDeleteKnowledge,
+            onDismiss = { showDbDialog = false }
+        )
     }
 
     Column(
@@ -75,7 +104,7 @@ fun AiScreen(
             .statusBarsPadding()
             .padding(bottom = contentPadding.calculateBottomPadding())
     ) {
-        // Header + Honest Offline Demo Badge
+        // Header + Agent Mode & Knowledge DB Pills
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -105,13 +134,42 @@ fun AiScreen(
                 }
             }
 
-            LiquidGlassPill {
-                Text(
-                    text = s.aiOfflineBadge,
-                    color = colors.accent,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                LiquidGlassPill(selected = hasCloudKey) {
+                    Text(
+                        text = when {
+                            hasCloudKey && isAr -> "Gemini AI Agent • متصل"
+                            hasCloudKey -> "Gemini AI Agent • Live"
+                            isAr -> "وكيل محلي • قاعدة المعرفة"
+                            else -> "Local Agent • Knowledge DB"
+                        },
+                        color = colors.accent,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                LiquidGlassPill(onClick = { showDbDialog = true }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Storage,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = if (isAr) "قاعدة البيانات (${knowledgeEntries.size})" else "Knowledge DB (${knowledgeEntries.size})",
+                            color = colors.textPrimary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
             }
         }
 
@@ -183,7 +241,26 @@ fun AiScreen(
                             shape = RoundedCornerShape(20.dp, 20.dp, 20.dp, 4.dp),
                             contentPadding = 14.dp
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (!msg.actionLabel.isNullOrBlank()) {
+                                    LiquidGlassPill(selected = true) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Bolt,
+                                                contentDescription = null,
+                                                tint = colors.accent,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = msg.actionLabel,
+                                                color = colors.accent,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
                                 Text(
                                     text = msg.text,
                                     color = colors.textPrimary,
@@ -197,6 +274,28 @@ fun AiScreen(
                                     modifier = Modifier.align(Alignment.End)
                                 )
                             }
+                        }
+                    }
+                }
+            }
+
+            if (isThinking) {
+                item(key = "ai_thinking") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Start
+                    ) {
+                        LiquidGlassCard(
+                            modifier = Modifier.widthIn(max = 200.dp),
+                            shape = RoundedCornerShape(20.dp, 20.dp, 20.dp, 4.dp),
+                            contentPadding = 12.dp
+                        ) {
+                            Text(
+                                text = if (isAr) "جاري التفكير…" else "Thinking…",
+                                color = colors.textSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
                         }
                     }
                 }
@@ -235,7 +334,7 @@ fun AiScreen(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(
                     onSend = {
-                        if (inputText.isNotBlank()) {
+                        if (inputText.isNotBlank() && !isThinking) {
                             onSendMessage(inputText)
                             inputText = ""
                         }
@@ -245,23 +344,145 @@ fun AiScreen(
 
             IconButton(
                 onClick = {
-                    if (inputText.isNotBlank()) {
+                    if (inputText.isNotBlank() && !isThinking) {
                         onSendMessage(inputText)
                         inputText = ""
                     }
                 },
-                modifier = Modifier.size(48.dp),
                 colors = IconButtonDefaults.iconButtonColors(
                     containerColor = colors.accent,
                     contentColor = Color.White
-                )
+                ),
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.Send,
-                    contentDescription = s.aiSend,
+                    contentDescription = s.aiSendLabel,
                     modifier = Modifier.size(20.dp)
                 )
             }
         }
     }
+}
+
+@Composable
+private fun KnowledgeDbDialog(
+    isAr: Boolean,
+    entries: List<KnowledgeEntry>,
+    onAdd: (String, String, String) -> Unit,
+    onDelete: (Long) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalXylorynColors.current
+    var title by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("") }
+    var content by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.background,
+        title = {
+            Text(
+                text = if (isAr) "قاعدة معرفة XYLORYN AI" else "XYLORYN AI Knowledge DB",
+                color = colors.textPrimary,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text(if (isAr) "العنوان" else "Title", fontSize = 12.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = category,
+                    onValueChange = { category = it },
+                    label = { Text(if (isAr) "التصنيف (اختياري)" else "Category (optional)", fontSize = 12.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = content,
+                    onValueChange = { content = it },
+                    label = { Text(if (isAr) "المعلومة / البيانات" else "Knowledge Content", fontSize = 12.sp) },
+                    minLines = 2,
+                    maxLines = 4,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = {
+                        if (title.isNotBlank() && content.isNotBlank()) {
+                            onAdd(title, category.ifBlank { "Custom" }, content)
+                            title = ""
+                            category = ""
+                            content = ""
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(if (isAr) "إضافة لقاعدة البيانات" else "Add to Knowledge DB", color = Color.White)
+                }
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 220.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(entries, key = { it.id }) { entry ->
+                        LiquidGlassCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = 10.dp
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "[${entry.category}] ${entry.title}",
+                                        color = colors.accent,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = entry.content,
+                                        color = colors.textPrimary,
+                                        fontSize = 11.sp,
+                                        lineHeight = 15.sp
+                                    )
+                                }
+                                if (!entry.isBuiltIn) {
+                                    IconButton(
+                                        onClick = { onDelete(entry.id) },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Delete,
+                                            contentDescription = "Delete",
+                                            tint = colors.textSecondary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(if (isAr) "إغلاق" else "Close", color = colors.accent)
+            }
+        }
+    )
 }

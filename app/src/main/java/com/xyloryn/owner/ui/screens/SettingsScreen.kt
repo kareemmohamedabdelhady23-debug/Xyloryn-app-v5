@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.MarkEmailRead
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -52,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,12 +79,14 @@ fun SettingsScreen(
     ownerEmail: String,
     webSyncEnabled: Boolean,
     webChannelId: String,
+    geminiApiKey: String,
     appearanceMode: ThemeAppearanceMode,
     themePalette: AppThemePalette,
     language: AppLanguage,
     biometricEnabled: Boolean,
     onUpdateProfile: (String, String) -> Unit,
     onUpdateWebSync: (Boolean, String) -> Unit,
+    onUpdateGeminiApiKey: (String) -> Unit,
     onSelectAppearanceMode: (ThemeAppearanceMode) -> Unit,
     onSelectThemePalette: (AppThemePalette) -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
@@ -93,6 +97,8 @@ fun SettingsScreen(
     val colors = LocalXylorynColors.current
     var showEditAccount by remember { mutableStateOf(false) }
     var showEditChannel by remember { mutableStateOf(false) }
+    var apiKeyDraft by remember(geminiApiKey) { mutableStateOf(geminiApiKey) }
+    var apiKeySaved by remember { mutableStateOf(false) }
     var vinCopied by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
 
@@ -312,6 +318,67 @@ fun SettingsScreen(
                             color = colors.accent,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
+
+
+        // XYLORYN AI Agent (Gemini API Key)
+        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+            val isAr = language == AppLanguage.AR
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (isAr) "وكيل الذكاء الاصطناعي (Gemini API)" else "XYLORYN AI Agent (Gemini API)",
+                        color = colors.textPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Text(
+                    text = if (isAr) {
+                        if (geminiApiKey.isNotBlank()) "متصل بـ Gemini AI مع قاعدة المعرفة المحلية." else "اختياري: أضف مفتاح Gemini API لتفعيل الردود السحابية الذكية، أو اتركه فارغاً للعمل بالوكيل المحلي."
+                    } else {
+                        if (geminiApiKey.isNotBlank()) "Connected to Gemini AI + Local Knowledge DB." else "Optional: Paste your free Gemini API key for cloud intelligence, or leave empty to use the Local Knowledge DB Agent."
+                    },
+                    color = colors.textSecondary,
+                    fontSize = 11.sp
+                )
+                OutlinedTextField(
+                    value = apiKeyDraft,
+                    onValueChange = {
+                        apiKeyDraft = it
+                        apiKeySaved = false
+                    },
+                    label = { Text("Gemini API Key", fontSize = 12.sp) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    Button(
+                        onClick = {
+                            onUpdateGeminiApiKey(apiKeyDraft)
+                            apiKeySaved = true
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
+                    ) {
+                        Text(
+                            text = if (apiKeySaved) s.copiedLabel else s.accountSaveBtn,
+                            color = Color.White,
+                            fontSize = 12.sp
                         )
                     }
                 }

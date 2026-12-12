@@ -4,7 +4,10 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.xyloryn.owner.ai.AgentAction
 import com.xyloryn.owner.ai.XylorynAgentBridge
+import com.xyloryn.owner.ai.XylorynKnowledgeDb
+import com.xyloryn.owner.model.KnowledgeEntry
 import com.xyloryn.owner.data.VehicleGatewayRepository
 import com.xyloryn.owner.i18n.stringsFor
 import com.xyloryn.owner.model.AiMessage
@@ -60,7 +63,10 @@ data class OwnerUiState(
             severity = NotificationSeverity.INFO
         )
     ),
-    val aiMessages: List<AiMessage> = emptyList()
+    val aiMessages: List<AiMessage> = emptyList(),
+    val geminiApiKey: String = "",
+    val isAiThinking: Boolean = false,
+    val knowledgeEntries: List<KnowledgeEntry> = emptyList()
 )
 
 class OwnerViewModel(
@@ -69,6 +75,7 @@ class OwnerViewModel(
 
     private val repository = VehicleGatewayRepository()
     private val prefs = application.getSharedPreferences("xyloryn_v5_prefs", Context.MODE_PRIVATE)
+    private val knowledgeDb = XylorynKnowledgeDb(application)
 
     private val _uiState = MutableStateFlow(loadInitialState())
     val uiState: StateFlow<OwnerUiState> = _uiState.asStateFlow()
@@ -101,6 +108,7 @@ class OwnerViewModel(
         val ownerEmail = prefs.getString("owner_email", "owner@xyloryn.com") ?: "owner@xyloryn.com"
         val webSync = prefs.getBoolean("web_sync_enabled", true)
         val webChannel = prefs.getString("web_channel_id", "xyloryn-sp-owner-2026") ?: "xyloryn-sp-owner-2026"
+        val geminiKey = prefs.getString("gemini_api_key", "") ?: ""
 
         val welcome = stringsFor(lang).aiWelcome
         return OwnerUiState(
@@ -114,6 +122,8 @@ class OwnerViewModel(
             webSyncEnabled = webSync,
             webChannelId = webChannel,
             vehicleStatus = repository.loadDemoStatus(),
+            geminiApiKey = geminiKey,
+            knowledgeEntries = knowledgeDb.getAllEntries(),
             aiMessages = listOf(
                 AiMessage(
                     id = "ai_welcome",
@@ -360,6 +370,23 @@ class OwnerViewModel(
         _uiState.update { it.copy(notifications = emptyList()) }
     }
 
+    fun updateGeminiApiKey(apiKey: String) {
+        val clean = apiKey.trim()
+        prefs.edit().putString("gemini_api_key", clean).apply()
+        _uiState.update { it.copy(geminiApiKey = clean) }
+    }
+
+    fun addKnowledgeEntry(title: String, category: String, content: String) {
+        if (title.isBlank() || content.isBlank()) return
+        knowledgeDb.insertEntry(title, category, content)
+        _uiState.update { it.copy(knowledgeEntries = knowledgeDb.getAllEntries()) }
+    }
+
+    fun deleteKnowledgeEntry(id: Long) {
+        knowledgeDb.deleteEntry(id)
+        _uiState.update { it.copy(knowledgeEntries = knowledgeDb.getAllEntries()) }
+    }
+
     fun sendAiMessage(text: String) {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return
@@ -370,19 +397,57 @@ class OwnerViewModel(
             text = trimmed,
             timestampLabel = nowTime()
         )
-        val replyText = XylorynAgentBridge.generateReply(
-            query = trimmed,
-            language = current.language,
-            status = current.vehicleStatus,
-            notifications = current.notifications
-        )
-        val aiMsg = AiMessage(
-            id = "a_${System.currentTimeMillis() + 1}",
-            isUser = false,
-            text = replyText,
-            timestampLabel = nowTime()
-        )
-        _uiState.update { it.copy(aiMessages = it.aiMessages + userMsg + aiMsg) }
+        _uiState.update {
+            it.copy(
+                aiMessages = it.aiMessages + userMsg,
+                isAiThinking = true
+            )
+        }
+
+        viewModelScope.launch {
+            val relevant = knowledgeDb.searchRelevant(trimmed)
+            val response = XylorynAgentBridge.askAgent(
+                query = trimmed,
+                language = current.language,
+                ownerName = current.ownerName,
+                status = _uiState.value.vehicleStatus,
+                notifications = _uiState.value.notifications,
+                relevantKnowledge = relevant,
+                geminiApiKey = _uiState.value.geminiApiKey
+            )
+            if (response.actions.isNotEmpty()) {
+                applyAgentActions(response.actions)
+            }
+            val aiMsg = AiMessage(
+                id = "a_${System.currentTimeMillis() + 1}",
+                isUser = false,
+                text = response.replyText,
+                timestampLabel = nowTime(),
+                actionLabel = response.actionLabel
+            )
+            _uiState.update {
+                it.copy(
+                    aiMessages = it.aiMessages + aiMsg,
+                    isAiThinking = false
+                )
+            }
+        }
+    }
+
+    private fun applyAgentActions(actions: List<AgentAction>) {
+        var updated = _uiState.value.vehicleStatus
+        actions.forEach { action ->
+            updated = when (action) {
+                AgentAction.LOCK -> updated.copy(doorsLocked = true, windowsSealed = true)
+                AgentAction.UNLOCK -> updated.copy(doorsLocked = false)
+                AgentAction.LIGHTS_ON -> updated.copy(headlightsOn = true, drlOn = true, taillightsOn = true, ambientOn = true)
+                AgentAction.LIGHTS_OFF -> updated.copy(headlightsOn = false, drlOn = false, taillightsOn = false, ambientOn = false)
+                AgentAction.CLIMATE_ON -> updated.copy(climateActive = true)
+                AgentAction.CLIMATE_OFF -> updated.copy(climateActive = false)
+            }
+        }
+        _uiState.update { it.copy(vehicleStatus = updated) }
+        syncWidgetState(updated)
     }
 
     private fun nowTime(): String =

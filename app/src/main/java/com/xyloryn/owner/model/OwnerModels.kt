@@ -64,7 +64,16 @@ data class AiMessage(
     val id: String,
     val isUser: Boolean,
     val text: String,
-    val timestampLabel: String
+    val timestampLabel: String,
+    val actionLabel: String? = null
+)
+
+data class KnowledgeEntry(
+    val id: Long,
+    val title: String,
+    val category: String,
+    val content: String,
+    val isBuiltIn: Boolean = false
 )
 
 data class VehicleStatusData(
