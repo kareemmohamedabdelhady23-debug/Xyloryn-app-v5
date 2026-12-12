@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.ThreeSixty
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -58,14 +59,17 @@ import com.xyloryn.owner.ui.theme.LocalXylorynColors
 
 @Composable
 fun HomeScreen(
+    ownerName: String,
     status: VehicleStatusData,
     language: AppLanguage,
     vehicleArrived: Boolean,
+    isAutoRotating: Boolean,
     selectedPart: Vehicle3DPart,
     cameraResetTrigger: Int,
     onArrivalComplete: () -> Unit,
     onPartTapped: (Vehicle3DPart) -> Unit,
     onDismissPart: () -> Unit,
+    onToggleRotate: () -> Unit,
     onResetCamera: () -> Unit,
     onToggleLock: () -> Unit,
     onToggleLights: () -> Unit,
@@ -101,7 +105,7 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = s.homeGreeting,
+                        text = "${s.homeGreeting} • $ownerName",
                         color = colors.textSecondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium
@@ -144,6 +148,7 @@ fun HomeScreen(
                     drlOn = status.drlOn,
                     taillightsOn = status.taillightsOn,
                     ambientOn = status.ambientOn,
+                    isAutoRotating = isAutoRotating,
                     resetTrigger = cameraResetTrigger,
                     onArrivalComplete = onArrivalComplete,
                     onPartTapped = onPartTapped
@@ -172,27 +177,51 @@ fun HomeScreen(
                     }
                 }
 
-                // Top-right Reset View Pill
-                LiquidGlassPill(
+                // Top-right Rotate Car + Reset View Pills
+                Row(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(12.dp),
-                    onClick = onResetCamera
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = s.resetCamera,
-                            tint = colors.textPrimary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = s.resetCamera,
-                            color = colors.textPrimary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                    LiquidGlassPill(
+                        selected = isAutoRotating,
+                        onClick = onToggleRotate
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.ThreeSixty,
+                                contentDescription = if (isAutoRotating) s.stopRotateCar else s.rotateCar,
+                                tint = if (isAutoRotating) colors.accent else colors.textPrimary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = if (isAutoRotating) s.stopRotateCar else s.rotateCar,
+                                color = if (isAutoRotating) colors.accent else colors.textPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
+                    LiquidGlassPill(onClick = onResetCamera) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = s.resetCamera,
+                                tint = colors.textPrimary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = s.resetCamera,
+                                color = colors.textPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
 

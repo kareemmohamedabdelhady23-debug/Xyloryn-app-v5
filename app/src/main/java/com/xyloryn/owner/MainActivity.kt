@@ -75,14 +75,17 @@ class MainActivity : FragmentActivity() {
                                 ) { tab ->
                                     when (tab) {
                                         BottomTab.HOME -> HomeScreen(
+                                            ownerName = uiState.ownerName,
                                             status = uiState.vehicleStatus,
                                             language = uiState.language,
                                             vehicleArrived = uiState.vehicleArrived,
+                                            isAutoRotating = uiState.isAutoRotating,
                                             selectedPart = uiState.selected3DPart,
                                             cameraResetTrigger = uiState.cameraResetTrigger,
                                             onArrivalComplete = viewModel::markVehicleArrived,
                                             onPartTapped = viewModel::on3DPartTapped,
                                             onDismissPart = viewModel::dismiss3DPart,
+                                            onToggleRotate = viewModel::toggleAutoRotate,
                                             onResetCamera = viewModel::resetCamera,
                                             onToggleLock = viewModel::toggleLock,
                                             onToggleLights = viewModel::toggleAllLights,
@@ -121,10 +124,13 @@ class MainActivity : FragmentActivity() {
                                         )
 
                                         BottomTab.SETTINGS -> SettingsScreen(
+                                            ownerName = uiState.ownerName,
+                                            ownerEmail = uiState.ownerEmail,
                                             appearanceMode = uiState.appearanceMode,
                                             themePalette = uiState.themePalette,
                                             language = uiState.language,
                                             biometricEnabled = uiState.biometricEnabled,
+                                            onUpdateProfile = viewModel::updateOwnerProfile,
                                             onSelectAppearanceMode = viewModel::setAppearanceMode,
                                             onSelectThemePalette = viewModel::setThemePalette,
                                             onSelectLanguage = viewModel::setLanguage,

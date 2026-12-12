@@ -1,6 +1,8 @@
 package com.xyloryn.owner.viewmodel
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import android.content.Context
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.xyloryn.owner.ai.XylorynAgentBridge
 import com.xyloryn.owner.data.VehicleGatewayRepository
@@ -27,14 +29,17 @@ import java.util.Locale
 
 data class OwnerUiState(
     val showSplash: Boolean = true,
-    val biometricEnabled: Boolean = false,
-    val isUnlocked: Boolean = true,
+    val biometricEnabled: Boolean = true,
+    val isUnlocked: Boolean = false,
     val activeTab: BottomTab = BottomTab.HOME,
     val language: AppLanguage = AppLanguage.EN,
     val themePalette: AppThemePalette = AppThemePalette.ORIGINAL_XYLORYN,
     val appearanceMode: ThemeAppearanceMode = ThemeAppearanceMode.LIGHT,
+    val ownerName: String = "Kareem",
+    val ownerEmail: String = "owner@xyloryn.com",
     val vehicleStatus: VehicleStatusData = VehicleStatusData(),
     val vehicleArrived: Boolean = false,
+    val isAutoRotating: Boolean = false,
     val selected3DPart: Vehicle3DPart = Vehicle3DPart.NONE,
     val cameraResetTrigger: Int = 0,
     val demoAlertsEnabled: Boolean = false,
@@ -56,30 +61,51 @@ data class OwnerUiState(
 )
 
 class OwnerViewModel(
-    private val repository: VehicleGatewayRepository = VehicleGatewayRepository()
-) : ViewModel() {
+    application: Application
+) : AndroidViewModel(application) {
 
-    private val _uiState = MutableStateFlow(
-        OwnerUiState(vehicleStatus = repository.loadDemoStatus())
-    )
+    private val repository = VehicleGatewayRepository()
+    private val prefs = application.getSharedPreferences("xyloryn_v5_prefs", Context.MODE_PRIVATE)
+
+    private val _uiState = MutableStateFlow(loadInitialState())
     val uiState: StateFlow<OwnerUiState> = _uiState.asStateFlow()
 
     private var alertJob: Job? = null
 
-    init {
-        val welcome = stringsFor(AppLanguage.EN).aiWelcome
-        _uiState.update {
-            it.copy(
-                aiMessages = listOf(
-                    AiMessage(
-                        id = "ai_welcome",
-                        isUser = false,
-                        text = welcome,
-                        timestampLabel = nowTime()
-                    )
+    private fun loadInitialState(): OwnerUiState {
+        val langCode = prefs.getString("language", AppLanguage.EN.code)
+        val lang = AppLanguage.entries.firstOrNull { it.code == langCode } ?: AppLanguage.EN
+
+        val themeId = prefs.getString("theme_palette", AppThemePalette.ORIGINAL_XYLORYN.id)
+        val palette = AppThemePalette.entries.firstOrNull { it.id == themeId } ?: AppThemePalette.ORIGINAL_XYLORYN
+
+        val modeName = prefs.getString("appearance_mode", ThemeAppearanceMode.LIGHT.name)
+        val appearance = runCatching { ThemeAppearanceMode.valueOf(modeName ?: "LIGHT") }
+            .getOrDefault(ThemeAppearanceMode.LIGHT)
+
+        val biometric = prefs.getBoolean("biometric_enabled", true)
+        val ownerName = prefs.getString("owner_name", "Kareem") ?: "Kareem"
+        val ownerEmail = prefs.getString("owner_email", "owner@xyloryn.com") ?: "owner@xyloryn.com"
+
+        val welcome = stringsFor(lang).aiWelcome
+        return OwnerUiState(
+            biometricEnabled = biometric,
+            isUnlocked = !biometric,
+            language = lang,
+            themePalette = palette,
+            appearanceMode = appearance,
+            ownerName = ownerName,
+            ownerEmail = ownerEmail,
+            vehicleStatus = repository.loadDemoStatus(),
+            aiMessages = listOf(
+                AiMessage(
+                    id = "ai_welcome",
+                    isUser = false,
+                    text = welcome,
+                    timestampLabel = nowTime()
                 )
             )
-        }
+        )
     }
 
     fun finishSplash() {
@@ -91,7 +117,18 @@ class OwnerViewModel(
     }
 
     fun setBiometricEnabled(enabled: Boolean) {
-        _uiState.update { it.copy(biometricEnabled = enabled) }
+        prefs.edit().putBoolean("biometric_enabled", enabled).apply()
+        _uiState.update { it.copy(biometricEnabled = enabled, isUnlocked = true) }
+    }
+
+    fun updateOwnerProfile(name: String, email: String) {
+        val cleanName = name.trim().ifEmpty { "Kareem" }
+        val cleanEmail = email.trim().ifEmpty { "owner@xyloryn.com" }
+        prefs.edit()
+            .putString("owner_name", cleanName)
+            .putString("owner_email", cleanEmail)
+            .apply()
+        _uiState.update { it.copy(ownerName = cleanName, ownerEmail = cleanEmail) }
     }
 
     fun selectTab(tab: BottomTab) {
@@ -99,6 +136,7 @@ class OwnerViewModel(
     }
 
     fun setLanguage(lang: AppLanguage) {
+        prefs.edit().putString("language", lang.code).apply()
         _uiState.update { state ->
             val updatedMessages = if (state.aiMessages.size == 1 && state.aiMessages.first().id == "ai_welcome") {
                 listOf(state.aiMessages.first().copy(text = stringsFor(lang).aiWelcome))
@@ -110,10 +148,12 @@ class OwnerViewModel(
     }
 
     fun setThemePalette(palette: AppThemePalette) {
+        prefs.edit().putString("theme_palette", palette.id).apply()
         _uiState.update { it.copy(themePalette = palette) }
     }
 
     fun setAppearanceMode(mode: ThemeAppearanceMode) {
+        prefs.edit().putString("appearance_mode", mode.name).apply()
         _uiState.update { it.copy(appearanceMode = mode) }
     }
 
@@ -121,8 +161,17 @@ class OwnerViewModel(
         _uiState.update { it.copy(vehicleArrived = true) }
     }
 
+    fun toggleAutoRotate() {
+        _uiState.update { it.copy(isAutoRotating = !it.isAutoRotating) }
+    }
+
     fun resetCamera() {
-        _uiState.update { it.copy(cameraResetTrigger = it.cameraResetTrigger + 1) }
+        _uiState.update {
+            it.copy(
+                isAutoRotating = false,
+                cameraResetTrigger = it.cameraResetTrigger + 1
+            )
+        }
     }
 
     fun on3DPartTapped(part: Vehicle3DPart) {

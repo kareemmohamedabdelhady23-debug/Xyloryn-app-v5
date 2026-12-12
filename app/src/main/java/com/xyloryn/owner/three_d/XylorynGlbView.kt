@@ -5,6 +5,7 @@ import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import android.os.SystemClock
+import android.util.Log
 import android.view.MotionEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -39,6 +40,7 @@ fun Xyloryn3DVehicleView(
     drlOn: Boolean,
     taillightsOn: Boolean,
     ambientOn: Boolean,
+    isAutoRotating: Boolean,
     resetTrigger: Int,
     onArrivalComplete: () -> Unit,
     onPartTapped: (Vehicle3DPart) -> Unit
@@ -92,6 +94,7 @@ fun Xyloryn3DVehicleView(
                 drlOn = drlOn,
                 taillightsOn = taillightsOn,
                 ambientOn = ambientOn,
+                isAutoRotating = isAutoRotating,
                 resetTrigger = resetTrigger
             )
             view.requestRender()
@@ -219,6 +222,7 @@ private class XylorynGlbRenderer(
     @Volatile private var drlOn = true
     @Volatile private var taillightsOn = true
     @Volatile private var ambientOn = true
+    @Volatile private var isAutoRotating = false
     private var lastResetTrigger = 0
 
     private lateinit var shadowVerts: FloatBuffer
@@ -232,6 +236,7 @@ private class XylorynGlbRenderer(
         drlOn: Boolean,
         taillightsOn: Boolean,
         ambientOn: Boolean,
+        isAutoRotating: Boolean,
         resetTrigger: Int
     ) {
         this.isDark = isDark
@@ -242,6 +247,7 @@ private class XylorynGlbRenderer(
         this.drlOn = drlOn
         this.taillightsOn = taillightsOn
         this.ambientOn = ambientOn
+        this.isAutoRotating = isAutoRotating
         if (resetTrigger != lastResetTrigger) {
             lastResetTrigger = resetTrigger
             yawDeg = 35f
@@ -380,6 +386,9 @@ private class XylorynGlbRenderer(
 
         if (!arrivalFinished) {
             onRequestRender()
+        } else if (isAutoRotating) {
+            yawDeg = (yawDeg + 0.45f) % 360f
+            onRequestRender()
         }
     }
 
@@ -465,6 +474,13 @@ private class XylorynGlbRenderer(
         GLES30.glAttachShader(prog, vs)
         GLES30.glAttachShader(prog, fs)
         GLES30.glLinkProgram(prog)
+        val linkStatus = IntArray(1)
+        GLES30.glGetProgramiv(prog, GLES30.GL_LINK_STATUS, linkStatus, 0)
+        if (linkStatus[0] == 0) {
+            Log.e("Xyloryn3D", "Program link error: " + GLES30.glGetProgramInfoLog(prog))
+            GLES30.glDeleteProgram(prog)
+            return 0
+        }
         return prog
     }
 
@@ -472,11 +488,18 @@ private class XylorynGlbRenderer(
         val shader = GLES30.glCreateShader(type)
         GLES30.glShaderSource(shader, code)
         GLES30.glCompileShader(shader)
+        val compiled = IntArray(1)
+        GLES30.glGetShaderiv(shader, GLES30.GL_COMPILE_STATUS, compiled, 0)
+        if (compiled[0] == 0) {
+            Log.e("Xyloryn3D", "Shader compile error: " + GLES30.glGetShaderInfoLog(shader))
+            GLES30.glDeleteShader(shader)
+            return 0
+        }
         return shader
     }
 
     companion object {
-        private const val CAR_VERTEX_SHADER = """
+        private val CAR_VERTEX_SHADER = """
             #version 300 es
             uniform mat4 uMVP;
             uniform mat4 uModel;
@@ -490,11 +513,11 @@ private class XylorynGlbRenderer(
                 vNormal = mat3(uModel) * aNormal;
                 gl_Position = uMVP * vec4(aPosition, 1.0);
             }
-        """
+        """.trimIndent()
 
-        private const val CAR_FRAGMENT_SHADER = """
+        private val CAR_FRAGMENT_SHADER = """
             #version 300 es
-            precision mediump float;
+            precision highp float;
             uniform vec3 uCamPos;
             uniform vec4 uBaseColor;
             uniform float uMetallic;
@@ -514,16 +537,16 @@ private class XylorynGlbRenderer(
 
                 vec3 H1 = normalize(L1 + V);
                 float shininess = mix(96.0, 12.0, clamp(uRoughness, 0.05, 0.95));
-                float spec1 = pow(max(dot(N, H1), 0.0), shininess) * mix(0.35, 1.25, uMetallic);
+                float spec1 = pow(max(dot(N, H1), 0.0001), shininess) * mix(0.35, 1.25, uMetallic);
 
-                float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.32;
+                float fresnel = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 3.0) * 0.32;
                 vec3 base = uBaseColor.rgb;
-                vec3 lit = base * (0.28 + diff1 * 0.72 + diff2) + vec3(spec1 + fresnel) + uEmissive;
+                vec3 lit = base * (0.30 + diff1 * 0.72 + diff2) + vec3(spec1 + fresnel) + uEmissive;
                 fragColor = vec4(clamp(lit, 0.0, 1.0), uBaseColor.a);
             }
-        """
+        """.trimIndent()
 
-        private const val SHADOW_VERTEX_SHADER = """
+        private val SHADOW_VERTEX_SHADER = """
             #version 300 es
             uniform mat4 uMVP;
             in vec3 aPosition;
@@ -532,11 +555,11 @@ private class XylorynGlbRenderer(
                 vLocal = aPosition;
                 gl_Position = uMVP * vec4(aPosition, 1.0);
             }
-        """
+        """.trimIndent()
 
-        private const val SHADOW_FRAGMENT_SHADER = """
+        private val SHADOW_FRAGMENT_SHADER = """
             #version 300 es
-            precision mediump float;
+            precision highp float;
             uniform float uAmbientOn;
             uniform vec3 uAccent;
             in vec3 vLocal;
@@ -550,6 +573,6 @@ private class XylorynGlbRenderer(
                 vec3 col = mix(vec3(0.0, 0.0, 0.0), uAccent, glow * 2.0);
                 fragColor = vec4(col, clamp(shadow + glow, 0.0, 0.65));
             }
-        """
+        """.trimIndent()
     }
 }

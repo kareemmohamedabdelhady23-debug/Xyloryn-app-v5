@@ -26,12 +26,23 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,10 +68,13 @@ import com.xyloryn.owner.ui.theme.TitaniumSilverPrimary
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
+    ownerName: String,
+    ownerEmail: String,
     appearanceMode: ThemeAppearanceMode,
     themePalette: AppThemePalette,
     language: AppLanguage,
     biometricEnabled: Boolean,
+    onUpdateProfile: (String, String) -> Unit,
     onSelectAppearanceMode: (ThemeAppearanceMode) -> Unit,
     onSelectThemePalette: (AppThemePalette) -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
@@ -69,6 +83,7 @@ fun SettingsScreen(
 ) {
     val s = LocalStrings.current
     val colors = LocalXylorynColors.current
+    var showEditAccount by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -86,6 +101,80 @@ fun SettingsScreen(
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold
         )
+
+        // Owner Account Card (Local Profile)
+        LiquidGlassCard(modifier = Modifier.fillMaxWidth(), highlightAccent = true) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(colors.accent.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = ownerName.take(1).uppercase(),
+                                color = colors.accent,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = s.accountSection,
+                                color = colors.textSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = ownerName,
+                                color = colors.textPrimary,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = ownerEmail,
+                                color = colors.textSecondary,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+
+                    LiquidGlassPill(onClick = { showEditAccount = true }) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = s.accountEditBtn,
+                                tint = colors.accent,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = s.accountEditBtn,
+                                color = colors.accent,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = s.accountLocalNote,
+                    color = colors.textSecondary,
+                    fontSize = 11.sp
+                )
+            }
+        }
 
         // Appearance Mode (Light / Dark / System)
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -340,5 +429,55 @@ fun SettingsScreen(
                 )
             }
         }
+    }
+
+    if (showEditAccount) {
+        var draftName by remember(ownerName) { mutableStateOf(ownerName) }
+        var draftEmail by remember(ownerEmail) { mutableStateOf(ownerEmail) }
+        AlertDialog(
+            onDismissRequest = { showEditAccount = false },
+            containerColor = colors.glassElevated,
+            title = {
+                Text(
+                    text = s.accountSection,
+                    color = colors.textPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = draftName,
+                        onValueChange = { draftName = it },
+                        label = { Text(s.accountNameLabel) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = draftEmail,
+                        onValueChange = { draftEmail = it },
+                        label = { Text(s.accountEmailLabel) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onUpdateProfile(draftName, draftEmail)
+                        showEditAccount = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
+                ) {
+                    Text(s.accountSaveBtn, color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditAccount = false }) {
+                    Text(s.closeLabel, color = colors.textSecondary)
+                }
+            }
+        )
     }
 }
