@@ -357,7 +357,7 @@ fun AiScreen(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.Send,
-                    contentDescription = s.aiSendLabel,
+                    contentDescription = s.aiSend,
                     modifier = Modifier.size(20.dp)
                 )
             }
