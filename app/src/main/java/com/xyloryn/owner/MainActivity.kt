@@ -1,17 +1,25 @@
 package com.xyloryn.owner
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.xyloryn.owner.i18n.LocalStrings
@@ -38,6 +46,12 @@ class MainActivity : FragmentActivity() {
             val uiState by viewModel.uiState.collectAsState()
             val strings = stringsFor(uiState.language)
             val layoutDirection = if (uiState.language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+            val context = LocalContext.current
+
+            val notifLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission(),
+                onResult = { }
+            )
 
             XylorynOwnerTheme(
                 palette = uiState.themePalette,
@@ -59,6 +73,18 @@ class MainActivity : FragmentActivity() {
                         }
 
                         else -> {
+                            LaunchedEffect(Unit) {
+                                if (Build.VERSION.SDK_INT >= 33) {
+                                    val granted = ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.POST_NOTIFICATIONS
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    if (!granted) {
+                                        notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                }
+                            }
+
                             Scaffold(
                                 modifier = Modifier.fillMaxSize(),
                                 containerColor = colors.background,
@@ -79,14 +105,14 @@ class MainActivity : FragmentActivity() {
                                             status = uiState.vehicleStatus,
                                             language = uiState.language,
                                             vehicleArrived = uiState.vehicleArrived,
-                                            isAutoRotating = uiState.isAutoRotating,
-                                            selectedPart = uiState.selected3DPart,
-                                            cameraResetTrigger = uiState.cameraResetTrigger,
-                                            onArrivalComplete = viewModel::markVehicleArrived,
-                                            onPartTapped = viewModel::on3DPartTapped,
-                                            onDismissPart = viewModel::dismiss3DPart,
-                                            onToggleRotate = viewModel::toggleAutoRotate,
-                                            onResetCamera = viewModel::resetCamera,
+                                            isVideoLooping = uiState.isVideoLooping,
+                                            videoReplayTrigger = uiState.videoReplayTrigger,
+                                            showPhotoGallery = uiState.showPhotoGallery,
+                                            onPlaybackCompleted = viewModel::markVehicleArrived,
+                                            onToggleLoop = viewModel::toggleVideoLoop,
+                                            onReplayVideo = viewModel::replayVideo,
+                                            onSelectPhotoGallery = viewModel::setPhotoGalleryMode,
+                                            onSecureNow = viewModel::secureVehicleNow,
                                             onToggleLock = viewModel::toggleLock,
                                             onToggleLights = viewModel::toggleAllLights,
                                             contentPadding = innerPadding
@@ -119,6 +145,7 @@ class MainActivity : FragmentActivity() {
                                             onSetAmbient = viewModel::setAmbient,
                                             onToggleClimate = viewModel::toggleClimate,
                                             onToggleDemoAlerts = viewModel::toggleDemoAlerts,
+                                            onCheckWebMessages = viewModel::syncWebMessagesNow,
                                             onClearNotifications = viewModel::clearNotifications,
                                             contentPadding = innerPadding
                                         )
@@ -126,11 +153,14 @@ class MainActivity : FragmentActivity() {
                                         BottomTab.SETTINGS -> SettingsScreen(
                                             ownerName = uiState.ownerName,
                                             ownerEmail = uiState.ownerEmail,
+                                            webSyncEnabled = uiState.webSyncEnabled,
+                                            webChannelId = uiState.webChannelId,
                                             appearanceMode = uiState.appearanceMode,
                                             themePalette = uiState.themePalette,
                                             language = uiState.language,
                                             biometricEnabled = uiState.biometricEnabled,
                                             onUpdateProfile = viewModel::updateOwnerProfile,
+                                            onUpdateWebSync = viewModel::setWebSyncConfig,
                                             onSelectAppearanceMode = viewModel::setAppearanceMode,
                                             onSelectThemePalette = viewModel::setThemePalette,
                                             onSelectLanguage = viewModel::setLanguage,

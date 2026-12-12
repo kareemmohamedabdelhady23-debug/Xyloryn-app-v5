@@ -28,6 +28,9 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.MarkEmailRead
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -47,6 +50,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,11 +75,14 @@ import com.xyloryn.owner.ui.theme.TitaniumSilverPrimary
 fun SettingsScreen(
     ownerName: String,
     ownerEmail: String,
+    webSyncEnabled: Boolean,
+    webChannelId: String,
     appearanceMode: ThemeAppearanceMode,
     themePalette: AppThemePalette,
     language: AppLanguage,
     biometricEnabled: Boolean,
     onUpdateProfile: (String, String) -> Unit,
+    onUpdateWebSync: (Boolean, String) -> Unit,
     onSelectAppearanceMode: (ThemeAppearanceMode) -> Unit,
     onSelectThemePalette: (AppThemePalette) -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
@@ -84,6 +92,9 @@ fun SettingsScreen(
     val s = LocalStrings.current
     val colors = LocalXylorynColors.current
     var showEditAccount by remember { mutableStateOf(false) }
+    var showEditChannel by remember { mutableStateOf(false) }
+    var vinCopied by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
 
     Column(
         modifier = Modifier
@@ -173,6 +184,137 @@ fun SettingsScreen(
                     color = colors.textSecondary,
                     fontSize = 11.sp
                 )
+            }
+        }
+
+        // Digital Owner Pass (Demo VIN + Copy)
+        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.Badge,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = s.ownerPassTitle,
+                        color = colors.textPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Text(
+                    text = "${s.vehicleModel} • $ownerName",
+                    color = colors.textPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = s.companySlogan,
+                    color = colors.accent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "${s.vinLabel}: XYL-SP-2026-0001",
+                        color = colors.textSecondary,
+                        fontSize = 12.sp
+                    )
+                    LiquidGlassPill(
+                        selected = vinCopied,
+                        onClick = {
+                            clipboard.setText(AnnotatedString("XYL-SP-2026-0001"))
+                            vinCopied = true
+                        }
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.ContentCopy,
+                                contentDescription = s.copyVin,
+                                tint = colors.accent,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (vinCopied) s.copiedLabel else s.copyVin,
+                                color = colors.accent,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Web-to-Phone Messages Config
+        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.MarkEmailRead,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = s.webSyncSection,
+                        color = colors.textPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = s.webSyncToggle,
+                        color = colors.textPrimary,
+                        fontSize = 13.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(
+                        checked = webSyncEnabled,
+                        onCheckedChange = { onUpdateWebSync(it, webChannelId) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = colors.accent,
+                            uncheckedThumbColor = colors.textSecondary,
+                            uncheckedTrackColor = colors.glassSurface
+                        )
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "${s.webChannelLabel}: $webChannelId",
+                        color = colors.textSecondary,
+                        fontSize = 12.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    LiquidGlassPill(onClick = { showEditChannel = true }) {
+                        Text(
+                            text = s.accountEditBtn,
+                            color = colors.accent,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
             }
         }
 
@@ -475,6 +617,46 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showEditAccount = false }) {
+                    Text(s.closeLabel, color = colors.textSecondary)
+                }
+            }
+        )
+    }
+
+    if (showEditChannel) {
+        var draftChannel by remember(webChannelId) { mutableStateOf(webChannelId) }
+        AlertDialog(
+            onDismissRequest = { showEditChannel = false },
+            containerColor = colors.glassElevated,
+            title = {
+                Text(
+                    text = s.webSyncSection,
+                    color = colors.textPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                OutlinedTextField(
+                    value = draftChannel,
+                    onValueChange = { draftChannel = it },
+                    label = { Text(s.webChannelLabel) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onUpdateWebSync(webSyncEnabled, draftChannel)
+                        showEditChannel = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
+                ) {
+                    Text(s.accountSaveBtn, color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditChannel = false }) {
                     Text(s.closeLabel, color = colors.textSecondary)
                 }
             }

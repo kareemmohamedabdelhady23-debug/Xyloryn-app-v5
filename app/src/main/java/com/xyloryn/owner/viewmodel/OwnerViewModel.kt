@@ -14,8 +14,9 @@ import com.xyloryn.owner.model.BottomTab
 import com.xyloryn.owner.model.NotificationSeverity
 import com.xyloryn.owner.model.OwnerNotification
 import com.xyloryn.owner.model.ThemeAppearanceMode
-import com.xyloryn.owner.model.Vehicle3DPart
 import com.xyloryn.owner.model.VehicleStatusData
+import com.xyloryn.owner.notifications.XylorynMessageSync
+import com.xyloryn.owner.widget.XylorynWidgetProvider
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,11 +38,13 @@ data class OwnerUiState(
     val appearanceMode: ThemeAppearanceMode = ThemeAppearanceMode.LIGHT,
     val ownerName: String = "Kareem",
     val ownerEmail: String = "owner@xyloryn.com",
+    val webSyncEnabled: Boolean = true,
+    val webChannelId: String = "xyloryn-sp-owner-2026",
     val vehicleStatus: VehicleStatusData = VehicleStatusData(),
     val vehicleArrived: Boolean = false,
-    val isAutoRotating: Boolean = false,
-    val selected3DPart: Vehicle3DPart = Vehicle3DPart.NONE,
-    val cameraResetTrigger: Int = 0,
+    val isVideoLooping: Boolean = false,
+    val videoReplayTrigger: Int = 0,
+    val showPhotoGallery: Boolean = false,
     val demoAlertsEnabled: Boolean = false,
     val notifications: List<OwnerNotification> = listOf(
         OwnerNotification(
@@ -71,6 +74,16 @@ class OwnerViewModel(
     val uiState: StateFlow<OwnerUiState> = _uiState.asStateFlow()
 
     private var alertJob: Job? = null
+    private var webPollJob: Job? = null
+    private val seenWebIds = mutableSetOf<String>()
+
+    init {
+        XylorynMessageSync.ensureNotificationChannel(application)
+        val savedSeen = prefs.getStringSet("seen_web_ids", emptySet()) ?: emptySet()
+        seenWebIds.addAll(savedSeen)
+        syncWidgetState(_uiState.value.vehicleStatus)
+        startWebPollingIfEnabled()
+    }
 
     private fun loadInitialState(): OwnerUiState {
         val langCode = prefs.getString("language", AppLanguage.EN.code)
@@ -86,6 +99,8 @@ class OwnerViewModel(
         val biometric = prefs.getBoolean("biometric_enabled", true)
         val ownerName = prefs.getString("owner_name", "Kareem") ?: "Kareem"
         val ownerEmail = prefs.getString("owner_email", "owner@xyloryn.com") ?: "owner@xyloryn.com"
+        val webSync = prefs.getBoolean("web_sync_enabled", true)
+        val webChannel = prefs.getString("web_channel_id", "xyloryn-sp-owner-2026") ?: "xyloryn-sp-owner-2026"
 
         val welcome = stringsFor(lang).aiWelcome
         return OwnerUiState(
@@ -96,6 +111,8 @@ class OwnerViewModel(
             appearanceMode = appearance,
             ownerName = ownerName,
             ownerEmail = ownerEmail,
+            webSyncEnabled = webSync,
+            webChannelId = webChannel,
             vehicleStatus = repository.loadDemoStatus(),
             aiMessages = listOf(
                 AiMessage(
@@ -106,6 +123,68 @@ class OwnerViewModel(
                 )
             )
         )
+    }
+
+    private fun syncWidgetState(status: VehicleStatusData) {
+        prefs.edit()
+            .putBoolean("widget_locked", status.doorsLocked)
+            .putInt("widget_fuel", status.fuelPercent)
+            .putInt("widget_range", status.rangeKm)
+            .putInt("widget_battery", status.batteryPercent)
+            .apply()
+        runCatching {
+            XylorynWidgetProvider.updateAllWidgets(getApplication())
+        }
+    }
+
+    private fun startWebPollingIfEnabled() {
+        webPollJob?.cancel()
+        if (!_uiState.value.webSyncEnabled) return
+        webPollJob = viewModelScope.launch {
+            while (true) {
+                fetchWebMessagesInternal(notifySystem = true)
+                delay(10_000L)
+            }
+        }
+    }
+
+    fun syncWebMessagesNow() {
+        viewModelScope.launch {
+            fetchWebMessagesInternal(notifySystem = true)
+        }
+    }
+
+    private suspend fun fetchWebMessagesInternal(notifySystem: Boolean) {
+        val state = _uiState.value
+        if (!state.webSyncEnabled) return
+        val incoming = XylorynMessageSync.fetchNewMessages(state.webChannelId, seenWebIds)
+        if (incoming.isNotEmpty()) {
+            prefs.edit().putStringSet("seen_web_ids", seenWebIds.take(100).toSet()).apply()
+            _uiState.update { st ->
+                st.copy(notifications = (incoming.reversed() + st.notifications).take(20))
+            }
+            if (notifySystem) {
+                val appCtx = getApplication<Application>()
+                incoming.forEachIndexed { idx, notif ->
+                    XylorynMessageSync.showSystemNotification(
+                        context = appCtx,
+                        title = "XYLORYN",
+                        message = notif.customMessage ?: "",
+                        notifId = (System.currentTimeMillis() % 100000).toInt() + idx
+                    )
+                }
+            }
+        }
+    }
+
+    fun setWebSyncConfig(enabled: Boolean, channelId: String) {
+        val cleanChannel = channelId.trim().replace(" ", "-").ifEmpty { "xyloryn-sp-owner-2026" }
+        prefs.edit()
+            .putBoolean("web_sync_enabled", enabled)
+            .putString("web_channel_id", cleanChannel)
+            .apply()
+        _uiState.update { it.copy(webSyncEnabled = enabled, webChannelId = cleanChannel) }
+        startWebPollingIfEnabled()
     }
 
     fun finishSplash() {
@@ -161,38 +240,43 @@ class OwnerViewModel(
         _uiState.update { it.copy(vehicleArrived = true) }
     }
 
-    fun toggleAutoRotate() {
-        _uiState.update { it.copy(isAutoRotating = !it.isAutoRotating) }
+    fun setPhotoGalleryMode(showPhotos: Boolean) {
+        _uiState.update { it.copy(showPhotoGallery = showPhotos) }
     }
 
-    fun resetCamera() {
+    fun toggleVideoLoop() {
+        _uiState.update { it.copy(isVideoLooping = !it.isVideoLooping) }
+    }
+
+    fun replayVideo() {
         _uiState.update {
             it.copy(
-                isAutoRotating = false,
-                cameraResetTrigger = it.cameraResetTrigger + 1
+                vehicleArrived = false,
+                videoReplayTrigger = it.videoReplayTrigger + 1
             )
         }
     }
 
-    fun on3DPartTapped(part: Vehicle3DPart) {
+    fun secureVehicleNow() {
         _uiState.update { state ->
-            val updatedStatus = if (part == Vehicle3DPart.HEADLIGHTS) {
-                val next = !state.vehicleStatus.headlightsOn
-                state.vehicleStatus.copy(headlightsOn = next, drlOn = next || state.vehicleStatus.drlOn)
-            } else {
-                state.vehicleStatus
-            }
-            state.copy(selected3DPart = part, vehicleStatus = updatedStatus)
+            val updated = state.vehicleStatus.copy(
+                doorsLocked = true,
+                trunkOpen = false,
+                headlightsOn = false,
+                drlOn = false,
+                taillightsOn = false,
+                ambientOn = false
+            )
+            syncWidgetState(updated)
+            state.copy(vehicleStatus = updated)
         }
     }
 
-    fun dismiss3DPart() {
-        _uiState.update { it.copy(selected3DPart = Vehicle3DPart.NONE) }
-    }
-
     fun toggleLock() {
-        _uiState.update {
-            it.copy(vehicleStatus = it.vehicleStatus.copy(doorsLocked = !it.vehicleStatus.doorsLocked))
+        _uiState.update { state ->
+            val updated = state.vehicleStatus.copy(doorsLocked = !state.vehicleStatus.doorsLocked)
+            syncWidgetState(updated)
+            state.copy(vehicleStatus = updated)
         }
     }
 
@@ -200,14 +284,14 @@ class OwnerViewModel(
         _uiState.update { state ->
             val anyOn = state.vehicleStatus.headlightsOn || state.vehicleStatus.taillightsOn
             val target = !anyOn
-            state.copy(
-                vehicleStatus = state.vehicleStatus.copy(
-                    headlightsOn = target,
-                    drlOn = target,
-                    taillightsOn = target,
-                    ambientOn = target
-                )
+            val updated = state.vehicleStatus.copy(
+                headlightsOn = target,
+                drlOn = target,
+                taillightsOn = target,
+                ambientOn = target
             )
+            syncWidgetState(updated)
+            state.copy(vehicleStatus = updated)
         }
     }
 
@@ -238,12 +322,12 @@ class OwnerViewModel(
     fun refreshDemoTelemetry() {
         _uiState.update { state ->
             val nextFuel = if (state.vehicleStatus.fuelPercent > 75) 76 else 78
-            state.copy(
-                vehicleStatus = state.vehicleStatus.copy(
-                    fuelPercent = nextFuel,
-                    rangeKm = nextFuel * 6 + 22
-                )
+            val updated = state.vehicleStatus.copy(
+                fuelPercent = nextFuel,
+                rangeKm = nextFuel * 6 + 22
             )
+            syncWidgetState(updated)
+            state.copy(vehicleStatus = updated)
         }
     }
 
@@ -265,7 +349,7 @@ class OwnerViewModel(
                         severity = if (key == "maint") NotificationSeverity.ADVISORY else NotificationSeverity.INFO
                     )
                     _uiState.update { st ->
-                        st.copy(notifications = (listOf(newNotif) + st.notifications).take(10))
+                        st.copy(notifications = (listOf(newNotif) + st.notifications).take(20))
                     }
                 }
             }
@@ -306,6 +390,7 @@ class OwnerViewModel(
 
     override fun onCleared() {
         alertJob?.cancel()
+        webPollJob?.cancel()
         super.onCleared()
     }
 }

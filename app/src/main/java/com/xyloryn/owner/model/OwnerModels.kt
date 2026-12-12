@@ -56,7 +56,8 @@ data class OwnerNotification(
     val id: String,
     val messageKey: String,
     val timestampLabel: String,
-    val severity: NotificationSeverity
+    val severity: NotificationSeverity,
+    val customMessage: String? = null
 )
 
 data class AiMessage(

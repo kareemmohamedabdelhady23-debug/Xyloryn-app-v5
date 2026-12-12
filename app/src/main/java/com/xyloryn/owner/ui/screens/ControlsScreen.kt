@@ -28,6 +28,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,11 +57,13 @@ fun ControlsScreen(
     onSetAmbient: (Boolean) -> Unit,
     onToggleClimate: () -> Unit,
     onToggleDemoAlerts: (Boolean) -> Unit,
+    onCheckWebMessages: () -> Unit,
     onClearNotifications: () -> Unit,
     contentPadding: PaddingValues
 ) {
     val s = LocalStrings.current
     val colors = LocalXylorynColors.current
+    val haptic = LocalHapticFeedback.current
 
     Column(
         modifier = Modifier
@@ -115,13 +119,13 @@ fun ControlsScreen(
                 ControlSwitchRow(
                     label = if (status.doorsLocked) s.lockedLabel else s.unlockedLabel,
                     checked = status.doorsLocked,
-                    onCheckedChange = { onToggleLock() }
+                    onCheckedChange = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onToggleLock() }
                 )
                 HorizontalDivider(color = colors.subtleDivider)
                 ControlSwitchRow(
                     label = if (status.trunkOpen) s.trunkOpenLabel else s.trunkClosedLabel,
                     checked = status.trunkOpen,
-                    onCheckedChange = { onToggleTrunk() }
+                    onCheckedChange = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onToggleTrunk() }
                 )
             }
         }
@@ -234,14 +238,24 @@ fun ControlsScreen(
                         )
                     }
 
-                    if (notifications.isNotEmpty()) {
-                        LiquidGlassPill(onClick = onClearNotifications) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        LiquidGlassPill(onClick = onCheckWebMessages) {
                             Text(
-                                text = s.clearAll,
-                                color = colors.textSecondary,
+                                text = s.checkMessagesNow,
+                                color = colors.accent,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.SemiBold
                             )
+                        }
+                        if (notifications.isNotEmpty()) {
+                            LiquidGlassPill(onClick = onClearNotifications) {
+                                Text(
+                                    text = s.clearAll,
+                                    color = colors.textSecondary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
                         }
                     }
                 }
@@ -263,7 +277,7 @@ fun ControlsScreen(
                     )
                 } else {
                     notifications.forEachIndexed { idx, notif ->
-                        val msgText = when (notif.messageKey) {
+                        val msgText = notif.customMessage ?: when (notif.messageKey) {
                             "maint" -> s.demoAlertMaint
                             "battery" -> s.demoAlertBattery
                             else -> s.demoAlertSecurity
