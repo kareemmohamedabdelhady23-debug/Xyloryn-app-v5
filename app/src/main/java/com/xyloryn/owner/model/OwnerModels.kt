@@ -1,0 +1,88 @@
+package com.xyloryn.owner.model
+
+enum class AppLanguage(
+    val code: String,
+    val nativeLabel: String,
+    val isRtl: Boolean
+) {
+    AR("ar", "العربية", true),
+    EN("en", "English", false),
+    ZH("zh", "简体中文", false),
+    FR("fr", "Français", false),
+    DE("de", "Deutsch", false),
+    PT("pt", "Português", false),
+    ES("es", "Español", false)
+}
+
+enum class AppThemePalette(val id: String) {
+    ORIGINAL_XYLORYN("original"),
+    RED("red"),
+    BLUE("blue"),
+    GRAPHITE("graphite"),
+    SILVER("silver"),
+    EMERALD("emerald")
+}
+
+enum class ThemeAppearanceMode {
+    LIGHT,
+    DARK,
+    SYSTEM
+}
+
+enum class BottomTab(val route: String) {
+    HOME("home"),
+    VEHICLE("vehicle"),
+    AI("ai"),
+    CONTROLS("controls"),
+    SETTINGS("settings")
+}
+
+enum class Vehicle3DPart {
+    NONE,
+    DOORS,
+    HEADLIGHTS,
+    WHEELS,
+    REAR,
+    ENGINE
+}
+
+enum class NotificationSeverity {
+    INFO,
+    ADVISORY,
+    PRIORITY
+}
+
+data class OwnerNotification(
+    val id: String,
+    val messageKey: String,
+    val timestampLabel: String,
+    val severity: NotificationSeverity
+)
+
+data class AiMessage(
+    val id: String,
+    val isUser: Boolean,
+    val text: String,
+    val timestampLabel: String
+)
+
+data class VehicleStatusData(
+    val isConnected: Boolean = true,
+    val doorsLocked: Boolean = true,
+    val windowsSealed: Boolean = true,
+    val trunkOpen: Boolean = false,
+    val headlightsOn: Boolean = true,
+    val drlOn: Boolean = true,
+    val taillightsOn: Boolean = true,
+    val ambientOn: Boolean = true,
+    val climateActive: Boolean = false,
+    val climateTempC: Int = 21,
+    val fuelPercent: Int = 78,
+    val rangeKm: Int = 490,
+    val batteryPercent: Int = 96,
+    val batteryVoltage: String = "12.8V",
+    val odometerKm: Int = 1430,
+    val tripDistanceKm: Double = 42.6,
+    val tripDurationMin: Int = 38,
+    val tripAvgSpeedKmh: Int = 67
+)
