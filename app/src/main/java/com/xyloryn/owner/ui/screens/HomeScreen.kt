@@ -31,7 +31,7 @@ import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.ThreeSixty
+import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -191,7 +191,7 @@ fun HomeScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Rounded.ThreeSixty,
+                                imageVector = Icons.Rounded.Autorenew,
                                 contentDescription = if (isAutoRotating) s.stopRotateCar else s.rotateCar,
                                 tint = if (isAutoRotating) colors.accent else colors.textPrimary,
                                 modifier = Modifier.size(14.dp)
