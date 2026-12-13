@@ -15,6 +15,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -26,6 +29,7 @@ import com.xyloryn.owner.i18n.LocalStrings
 import com.xyloryn.owner.i18n.stringsFor
 import com.xyloryn.owner.model.BottomTab
 import com.xyloryn.owner.ui.components.XylorynBottomBar
+import com.xyloryn.owner.ui.components.XylorynPayOverlay
 import com.xyloryn.owner.ui.screens.AiScreen
 import com.xyloryn.owner.ui.screens.BiometricLockScreen
 import com.xyloryn.owner.ui.screens.ControlsScreen
@@ -89,6 +93,18 @@ class MainActivity : FragmentActivity() {
                                 }
                             }
 
+                            var showXylorynPay by remember { mutableStateOf(false) }
+
+                            if (showXylorynPay) {
+                                XylorynPayOverlay(
+                                    ownerName = uiState.ownerName,
+                                    points = uiState.xylorynPayPoints,
+                                    language = uiState.language,
+                                    onSimulateServicePoints = { viewModel.addXylorynPayPoints(250) },
+                                    onDismiss = { showXylorynPay = false }
+                                )
+                            }
+
                             Scaffold(
                                 modifier = Modifier.fillMaxSize(),
                                 containerColor = colors.background,
@@ -118,7 +134,11 @@ class MainActivity : FragmentActivity() {
                                             onSelectPhotoGallery = viewModel::setPhotoGalleryMode,
                                             onSecureNow = viewModel::secureVehicleNow,
                                             onToggleLock = viewModel::toggleLock,
+                                            xylorynPayPoints = uiState.xylorynPayPoints,
+                                            engineWarmupSeconds = uiState.engineWarmupSeconds,
                                             onToggleLights = viewModel::toggleAllLights,
+                                            onToggleEngine = viewModel::toggleEngineStart,
+                                            onOpenXylorynPay = { showXylorynPay = true },
                                             contentPadding = innerPadding
                                         )
 
@@ -127,6 +147,7 @@ class MainActivity : FragmentActivity() {
                                             language = uiState.language,
                                             onRefreshTelemetry = viewModel::refreshDemoTelemetry,
                                             onToggleLock = viewModel::toggleLock,
+                                            onToggleCheckEngineTest = viewModel::toggleCheckEngineTest,
                                             contentPadding = innerPadding
                                         )
 
@@ -154,6 +175,9 @@ class MainActivity : FragmentActivity() {
                                             onSetTaillights = viewModel::setTaillights,
                                             onSetAmbient = viewModel::setAmbient,
                                             onToggleClimate = viewModel::toggleClimate,
+                                            onAdjustClimateTemp = viewModel::adjustClimateTemp,
+                                            onToggleEngine = viewModel::toggleEngineStart,
+                                            onToggleCheckEngineTest = viewModel::toggleCheckEngineTest,
                                             onToggleDemoAlerts = viewModel::toggleDemoAlerts,
                                             onCheckWebMessages = viewModel::syncWebMessagesNow,
                                             onDeleteNotification = viewModel::deleteNotification,
@@ -176,6 +200,7 @@ class MainActivity : FragmentActivity() {
                                             onUpdateWebSync = viewModel::setWebSyncConfig,
                                             onUpdateGeminiApiKey = viewModel::updateGeminiApiKey,
                                             onUpdateAppPasscode = viewModel::updateAppPasscode,
+                                            onOpenXylorynPay = { showXylorynPay = true },
                                             onSelectAppearanceMode = viewModel::setAppearanceMode,
                                             onSelectThemePalette = viewModel::setThemePalette,
                                             onSelectLanguage = viewModel::setLanguage,

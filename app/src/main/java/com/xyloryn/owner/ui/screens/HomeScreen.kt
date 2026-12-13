@@ -35,6 +35,8 @@ import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Shield
@@ -91,7 +93,11 @@ fun HomeScreen(
     onSelectPhotoGallery: (Boolean) -> Unit,
     onSecureNow: () -> Unit,
     onToggleLock: () -> Unit,
+    xylorynPayPoints: Int,
+    engineWarmupSeconds: Int,
     onToggleLights: () -> Unit,
+    onToggleEngine: () -> Unit,
+    onOpenXylorynPay: () -> Unit,
     contentPadding: PaddingValues
 ) {
     val s = LocalStrings.current
@@ -481,6 +487,97 @@ fun HomeScreen(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+        }
+
+
+        // Remote Start Engine (Warm-Up) + XYLORYN PAY Card
+        val isArHome = language == AppLanguage.AR
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            val engineOn = status.engineRunning
+            Button(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    flashPulse = true
+                    onToggleEngine()
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(54.dp),
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (engineOn) Color(0xFFD91E2A) else colors.glassElevated,
+                    contentColor = if (engineOn) Color.White else colors.textPrimary
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PowerSettingsNew,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Column {
+                    Text(
+                        text = if (engineOn) {
+                            if (isArHome) "إيقاف المحرك" else "STOP ENGINE"
+                        } else {
+                            if (isArHome) "تشغيل وتسخين" else "START ENGINE"
+                        },
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (engineOn) {
+                        Text(
+                            text = if (isArHome) "تسخين ${status.engineTempC}°C (${engineWarmupSeconds}ث)" else "Warming ${status.engineTempC}°C (${engineWarmupSeconds}s)",
+                            fontSize = 10.sp,
+                            color = Color.White.copy(alpha = 0.85f),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            Button(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onOpenXylorynPay()
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(54.dp),
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF14161E),
+                    contentColor = Color(0xFFF6D365)
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.WorkspacePremium,
+                    contentDescription = null,
+                    tint = Color(0xFFF6D365),
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Column {
+                    Text(
+                        text = "XYLORYN PAY",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFFF6D365),
+                        maxLines = 1
+                    )
+                    Text(
+                        text = if (isArHome) "خصم 7% • $xylorynPayPoints نقطة" else "7% OFF • $xylorynPayPoints PTS",
+                        fontSize = 10.sp,
+                        color = Color(0xFFD4AF37),
+                        maxLines = 1
+                    )
+                }
             }
         }
 

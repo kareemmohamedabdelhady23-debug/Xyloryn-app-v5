@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -53,6 +54,7 @@ fun VehicleScreen(
     language: AppLanguage,
     onRefreshTelemetry: () -> Unit,
     onToggleLock: () -> Unit,
+    onToggleCheckEngineTest: () -> Unit,
     contentPadding: PaddingValues
 ) {
     val s = LocalStrings.current
@@ -123,35 +125,65 @@ fun VehicleScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f)
                 ) {
+                    val chkActive = status.checkEngineWarning
+                    val indicatorColor = if (chkActive) Color(0xFFF59E0B) else Color(0xFF10B981)
                     Box(
                         modifier = Modifier
                             .size(42.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF10B981).copy(alpha = 0.14f)),
+                            .background(indicatorColor.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = null,
-                            tint = Color(0xFF10B981),
+                            imageVector = if (chkActive) Icons.Rounded.Warning else Icons.Rounded.CheckCircle,
+                            contentDescription = "Check Engine",
+                            tint = indicatorColor,
                             modifier = Modifier.size(22.dp)
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = s.vehicleStatusTitle,
-                            color = colors.textSecondary,
+                            text = if (chkActive) "CHECK ENGINE" else s.vehicleStatusTitle,
+                            color = if (chkActive) Color(0xFFF59E0B) else colors.textSecondary,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = s.vehicleStatusHealthy,
+                            text = if (chkActive) {
+                                if (language == AppLanguage.AR) "تنبيه اختباري نشط (Demo)" else "Diagnostic Warning Test Active (Demo)"
+                            } else {
+                                s.vehicleStatusHealthy
+                            },
                             color = colors.textPrimary,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
                         )
+                        Text(
+                            text = if (language == AppLanguage.AR) {
+                                "المحرك: ${if (status.engineRunning) "يعمل (${status.engineTempC}°C)" else "متوقف"} • التكييف: ${status.climateTempC}°C"
+                            } else {
+                                "Engine: ${if (status.engineRunning) "Running (${status.engineTempC}°C)" else "Off"} • Climate: ${status.climateTempC}°C"
+                            },
+                            color = colors.textSecondary,
+                            fontSize = 11.sp
+                        )
                     }
+                }
+                LiquidGlassPill(
+                    selected = status.checkEngineWarning,
+                    onClick = onToggleCheckEngineTest
+                ) {
+                    Text(
+                        text = if (status.checkEngineWarning) {
+                            if (language == AppLanguage.AR) "إطفاء" else "Clear"
+                        } else {
+                            if (language == AppLanguage.AR) "اختبار" else "Test"
+                        },
+                        color = if (status.checkEngineWarning) Color(0xFFF59E0B) else colors.accent,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }

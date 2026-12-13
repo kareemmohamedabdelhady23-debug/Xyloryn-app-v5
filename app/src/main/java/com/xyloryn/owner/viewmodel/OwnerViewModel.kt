@@ -69,7 +69,9 @@ data class OwnerUiState(
     val geminiApiKey: String = "",
     val isAiThinking: Boolean = false,
     val knowledgeEntries: List<KnowledgeEntry> = emptyList(),
-    val appPasscode: String = "2026"
+    val appPasscode: String = "2026",
+    val xylorynPayPoints: Int = 1250,
+    val engineWarmupSeconds: Int = 0
 )
 
 class OwnerViewModel(
@@ -85,6 +87,7 @@ class OwnerViewModel(
 
     private var alertJob: Job? = null
     private var webPollJob: Job? = null
+    private var engineJob: Job? = null
     private val seenWebIds = mutableSetOf<String>()
 
     init {
@@ -115,6 +118,7 @@ class OwnerViewModel(
         val webChannel = prefs.getString("web_channel_id", "xyloryn-sp-owner-2026") ?: "xyloryn-sp-owner-2026"
         val geminiKey = prefs.getString("gemini_api_key", "") ?: ""
         val appPass = prefs.getString("app_passcode", "2026") ?: "2026"
+        val payPts = prefs.getInt("xyloryn_pay_points", 1250)
 
         val welcome = stringsFor(lang).aiWelcome
         return OwnerUiState(
@@ -130,6 +134,7 @@ class OwnerViewModel(
             vehicleStatus = repository.loadDemoStatus(),
             geminiApiKey = geminiKey,
             appPasscode = appPass,
+            xylorynPayPoints = payPts,
             knowledgeEntries = knowledgeDb.getAllEntries(),
             aiMessages = listOf(
                 AiMessage(
@@ -189,6 +194,7 @@ class OwnerViewModel(
 
     private fun startWebPollingIfEnabled() {
         webPollJob?.cancel()
+        engineJob?.cancel()
         if (!_uiState.value.webSyncEnabled) return
         webPollJob = viewModelScope.launch {
             while (true) {
@@ -404,6 +410,84 @@ class OwnerViewModel(
                 }
             }
         }
+    }
+
+    fun toggleEngineStart() {
+        val turningOn = !_uiState.value.vehicleStatus.engineRunning
+        engineJob?.cancel()
+        if (!turningOn) {
+            _uiState.update { state ->
+                state.copy(
+                    engineWarmupSeconds = 0,
+                    vehicleStatus = state.vehicleStatus.copy(engineRunning = false, engineTempC = 34)
+                )
+            }
+            return
+        }
+
+        _uiState.update { state ->
+            state.copy(
+                engineWarmupSeconds = 0,
+                vehicleStatus = state.vehicleStatus.copy(engineRunning = true, engineTempC = 38)
+            )
+        }
+        engineJob = viewModelScope.launch {
+            for (sec in 1..30) {
+                delay(1000L)
+                if (!_uiState.value.vehicleStatus.engineRunning) break
+                val nextTemp = (38 + (sec * 50) / 30).coerceAtMost(88)
+                _uiState.update { state ->
+                    state.copy(
+                        engineWarmupSeconds = sec,
+                        vehicleStatus = state.vehicleStatus.copy(engineTempC = nextTemp)
+                    )
+                }
+            }
+        }
+    }
+
+    fun adjustClimateTemp(delta: Int) {
+        _uiState.update { state ->
+            val nextTemp = (state.vehicleStatus.climateTempC + delta).coerceIn(16, 28)
+            state.copy(
+                vehicleStatus = state.vehicleStatus.copy(
+                    climateActive = true,
+                    climateTempC = nextTemp
+                )
+            )
+        }
+    }
+
+    fun toggleCheckEngineTest() {
+        val nextWarning = !_uiState.value.vehicleStatus.checkEngineWarning
+        _uiState.update { state ->
+            val updatedNotifs = if (nextWarning) {
+                val testNotif = OwnerNotification(
+                    id = "chk_${System.currentTimeMillis()}",
+                    messageKey = "check_engine",
+                    customMessage = if (state.language == AppLanguage.AR) {
+                        "اختبار لمبة Check Engine نشط (Demo) — فحص مستشعرات المحرك"
+                    } else {
+                        "Check Engine Warning Test Active (Demo) — Powertrain sensor alert"
+                    },
+                    timestampLabel = nowTime(),
+                    severity = NotificationSeverity.PRIORITY
+                )
+                (listOf(testNotif) + state.notifications).take(30)
+            } else {
+                state.notifications
+            }
+            state.copy(
+                vehicleStatus = state.vehicleStatus.copy(checkEngineWarning = nextWarning),
+                notifications = updatedNotifs
+            )
+        }
+    }
+
+    fun addXylorynPayPoints(delta: Int) {
+        val next = (_uiState.value.xylorynPayPoints + delta).coerceAtLeast(0)
+        prefs.edit().putInt("xyloryn_pay_points", next).apply()
+        _uiState.update { it.copy(xylorynPayPoints = next) }
     }
 
     fun updateAppPasscode(newCode: String) {

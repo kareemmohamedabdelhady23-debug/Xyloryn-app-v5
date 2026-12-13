@@ -69,6 +69,9 @@ fun ControlsScreen(
     onSetTaillights: (Boolean) -> Unit,
     onSetAmbient: (Boolean) -> Unit,
     onToggleClimate: () -> Unit,
+    onAdjustClimateTemp: (Int) -> Unit,
+    onToggleEngine: () -> Unit,
+    onToggleCheckEngineTest: () -> Unit,
     onToggleDemoAlerts: (Boolean) -> Unit,
     onCheckWebMessages: () -> Unit,
     onDeleteNotification: (String) -> Unit,
@@ -228,6 +231,46 @@ fun ControlsScreen(
                     label = s.climatePrecondition,
                     checked = status.climateActive,
                     onCheckedChange = { onToggleClimate() }
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isAr) "درجة حرارة التكييف" else "Target Temperature",
+                        color = colors.textSecondary,
+                        fontSize = 12.sp
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        LiquidGlassPill(onClick = { onAdjustClimateTemp(-1) }) {
+                            Text(" - ", color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Text(
+                            text = "${formatLocalizedNumber(status.climateTempC, language)}°C",
+                            color = colors.accent,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        LiquidGlassPill(onClick = { onAdjustClimateTemp(1) }) {
+                            Text(" + ", color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                HorizontalDivider(color = colors.subtleDivider)
+                ControlSwitchRow(
+                    label = if (isAr) "تشغيل وتسخين المحرك (Start Engine)" else "Start Engine (Warm-Up)",
+                    checked = status.engineRunning,
+                    onCheckedChange = { onToggleEngine() }
+                )
+                HorizontalDivider(color = colors.subtleDivider)
+                ControlSwitchRow(
+                    label = if (isAr) "اختبار لمبة Check Engine" else "Test Check Engine Light",
+                    checked = status.checkEngineWarning,
+                    onCheckedChange = { onToggleCheckEngineTest() }
                 )
             }
         }

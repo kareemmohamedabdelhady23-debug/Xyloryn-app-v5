@@ -32,7 +32,9 @@ import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.MarkEmailRead
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -51,7 +53,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.font.FontWeight
@@ -89,6 +96,7 @@ fun SettingsScreen(
     onUpdateWebSync: (Boolean, String) -> Unit,
     onUpdateGeminiApiKey: (String) -> Unit,
     onUpdateAppPasscode: (String) -> Unit,
+    onOpenXylorynPay: () -> Unit,
     onSelectAppearanceMode: (ThemeAppearanceMode) -> Unit,
     onSelectThemePalette: (AppThemePalette) -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
@@ -103,6 +111,45 @@ fun SettingsScreen(
     var apiKeySaved by remember { mutableStateOf(false) }
     var passcodeDraft by remember(appPasscode) { mutableStateOf(appPasscode) }
     var passcodeSaved by remember { mutableStateOf(false) }
+    var sensitiveUnlocked by remember { mutableStateOf(false) }
+    var showSensitivePwdDialog by remember { mutableStateOf(false) }
+    var sensitivePwdInput by remember { mutableStateOf("") }
+    var sensitivePwdErr by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val isArSettings = language == AppLanguage.AR
+
+    fun unlockSensitiveWithBiometric() {
+        val activity = context as? FragmentActivity ?: run {
+            showSensitivePwdDialog = true
+            return
+        }
+        val manager = BiometricManager.from(context)
+        val auth = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+            BiometricManager.Authenticators.BIOMETRIC_WEAK
+        if (manager.canAuthenticate(auth) != BiometricManager.BIOMETRIC_SUCCESS) {
+            showSensitivePwdDialog = true
+            return
+        }
+        val prompt = BiometricPrompt(
+            activity,
+            ContextCompat.getMainExecutor(context),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    sensitiveUnlocked = true
+                }
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    showSensitivePwdDialog = true
+                }
+            }
+        )
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(if (isArSettings) "حماية الإعدادات المتقدمة" else "Protected Settings")
+            .setSubtitle(if (isArSettings) "تحقق بالبصمة لتعديل API والرسائل" else "Verify biometrics to edit API & Messenger")
+            .setAllowedAuthenticators(auth)
+            .setNegativeButtonText(if (isArSettings) "كلمة مرور التطبيق" else "App Password")
+            .build()
+        prompt.authenticate(info)
+    }
     var vinCopied by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
 
@@ -228,6 +275,27 @@ fun SettingsScreen(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp
                 )
+                LiquidGlassPill(
+                    selected = true,
+                    onClick = onOpenXylorynPay
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.WorkspacePremium,
+                            contentDescription = null,
+                            tint = Color(0xFFD4AF37),
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (isArSettings) "فتح بطاقة XYLORYN PAY (خصم 7%)" else "Open XYLORYN PAY Card (7% OFF)",
+                            color = Color(0xFFD4AF37),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -265,6 +333,49 @@ fun SettingsScreen(
             }
         }
 
+        // Protected Settings: Web-to-Phone & Gemini API (Biometric / App Password Gate)
+        if (!sensitiveUnlocked) {
+            LiquidGlassCard(modifier = Modifier.fillMaxWidth(), highlightAccent = true) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isArSettings) "إعدادات API والرسائل (محمية)" else "API & Web Messenger Settings (Locked)",
+                            color = colors.textPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text(
+                        text = if (isArSettings) {
+                            "هذه الإعدادات مقفولة لحماية مفتاح Gemini وقناة الرسائل. افتحها بالبصمة أو كلمة مرور التطبيق."
+                        } else {
+                            "Locked to protect your Gemini API key and Web Messenger channel. Unlock via biometrics or App Password."
+                        },
+                        color = colors.textSecondary,
+                        fontSize = 11.sp
+                    )
+                    Button(
+                        onClick = { unlockSensitiveWithBiometric() },
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = if (isArSettings) "فتح بالبصمة / كلمة مرور التطبيق" else "Unlock Protected Settings",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        } else {
         // Web-to-Phone Messages Config
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -387,6 +498,61 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+
+        }
+
+        if (showSensitivePwdDialog) {
+            AlertDialog(
+                onDismissRequest = { showSensitivePwdDialog = false },
+                containerColor = colors.background,
+                title = {
+                    Text(
+                        text = if (isArSettings) "أدخل كلمة مرور التطبيق" else "Enter App Password",
+                        color = colors.textPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = sensitivePwdInput,
+                            onValueChange = {
+                                sensitivePwdInput = it
+                                sensitivePwdErr = null
+                            },
+                            label = { Text(if (isArSettings) "كلمة المرور" else "App Password") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (sensitivePwdErr != null) {
+                            Text(sensitivePwdErr!!, color = colors.accent, fontSize = 12.sp)
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            if (sensitivePwdInput == appPasscode) {
+                                sensitiveUnlocked = true
+                                showSensitivePwdDialog = false
+                                sensitivePwdInput = ""
+                            } else {
+                                sensitivePwdErr = if (isArSettings) "كلمة المرور غير صحيحة" else "Incorrect password"
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
+                    ) {
+                        Text(if (isArSettings) "فتح" else "Unlock", color = Color.White)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showSensitivePwdDialog = false }) {
+                        Text(s.accountCancelBtn, color = colors.textSecondary)
+                    }
+                }
+            )
         }
 
         // Appearance Mode (Light / Dark / System)
