@@ -549,7 +549,7 @@ fun SettingsScreen(
                 },
                 dismissButton = {
                     TextButton(onClick = { showSensitivePwdDialog = false }) {
-                        Text(s.accountCancelBtn, color = colors.textSecondary)
+                        Text(if (isArSettings) "إلغاء" else "Cancel", color = colors.textSecondary)
                     }
                 }
             )
