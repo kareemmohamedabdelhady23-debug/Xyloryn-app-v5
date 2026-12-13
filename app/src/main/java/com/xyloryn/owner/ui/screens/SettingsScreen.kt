@@ -80,6 +80,7 @@ fun SettingsScreen(
     webSyncEnabled: Boolean,
     webChannelId: String,
     geminiApiKey: String,
+    appPasscode: String,
     appearanceMode: ThemeAppearanceMode,
     themePalette: AppThemePalette,
     language: AppLanguage,
@@ -87,6 +88,7 @@ fun SettingsScreen(
     onUpdateProfile: (String, String) -> Unit,
     onUpdateWebSync: (Boolean, String) -> Unit,
     onUpdateGeminiApiKey: (String) -> Unit,
+    onUpdateAppPasscode: (String) -> Unit,
     onSelectAppearanceMode: (ThemeAppearanceMode) -> Unit,
     onSelectThemePalette: (AppThemePalette) -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
@@ -99,6 +101,8 @@ fun SettingsScreen(
     var showEditChannel by remember { mutableStateOf(false) }
     var apiKeyDraft by remember(geminiApiKey) { mutableStateOf(geminiApiKey) }
     var apiKeySaved by remember { mutableStateOf(false) }
+    var passcodeDraft by remember(appPasscode) { mutableStateOf(appPasscode) }
+    var passcodeSaved by remember { mutableStateOf(false) }
     var vinCopied by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
 
@@ -573,6 +577,45 @@ fun SettingsScreen(
                             uncheckedTrackColor = colors.glassSurface
                         )
                     )
+                }
+
+                val isArSec = language == AppLanguage.AR
+                Text(
+                    text = if (isArSec) "كلمة مرور التطبيق المنفصلة (بدلاً من PIN الموبايل)" else "Separate App Password (replaces device PIN)",
+                    color = colors.textSecondary,
+                    fontSize = 11.sp
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = passcodeDraft,
+                        onValueChange = {
+                            passcodeDraft = it
+                            passcodeSaved = false
+                        },
+                        label = { Text(if (isArSec) "كلمة المرور (4+ أحرف)" else "App Password (4+ chars)", fontSize = 11.sp) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = {
+                            if (passcodeDraft.trim().length >= 4) {
+                                onUpdateAppPasscode(passcodeDraft)
+                                passcodeSaved = true
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
+                    ) {
+                        Text(
+                            text = if (passcodeSaved) s.copiedLabel else s.accountSaveBtn,
+                            color = Color.White,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
             }
         }

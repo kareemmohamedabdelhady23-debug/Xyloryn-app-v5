@@ -1,6 +1,7 @@
 package com.xyloryn.owner.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,6 +32,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xyloryn.owner.i18n.LocalStrings
@@ -58,11 +63,16 @@ fun ControlsScreen(
     onToggleClimate: () -> Unit,
     onToggleDemoAlerts: (Boolean) -> Unit,
     onCheckWebMessages: () -> Unit,
+    onDeleteNotification: (String) -> Unit,
     onClearNotifications: () -> Unit,
     contentPadding: PaddingValues
 ) {
     val s = LocalStrings.current
     val colors = LocalXylorynColors.current
+    val isAr = language == AppLanguage.AR
+    var selectedNotif by remember { mutableStateOf<OwnerNotification?>(null) }
+    val uriHandler = LocalUriHandler.current
+    val clipboard = LocalClipboardManager.current
     val haptic = LocalHapticFeedback.current
 
     Column(
@@ -288,17 +298,32 @@ fun ControlsScreen(
                             NotificationSeverity.INFO -> Color(0xFF10B981)
                         }
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { selectedNotif = notif }
+                                .padding(vertical = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Top
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = msgText,
-                                color = colors.textPrimary,
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp,
-                                modifier = Modifier.weight(1f)
-                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = msgText,
+                                    color = colors.textPrimary,
+                                    fontSize = 12.sp,
+                                    lineHeight = 17.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (isAr) "اضغط لعرض التفاصيل كاملة" else "Tap to view full message",
+                                    color = colors.accent,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = notif.timestampLabel,
@@ -314,6 +339,86 @@ fun ControlsScreen(
                 }
             }
         }
+
+
+    selectedNotif?.let { notif ->
+        val fullMsg = notif.customMessage ?: when (notif.messageKey) {
+            "maint" -> s.demoAlertMaint
+            "battery" -> s.demoAlertBattery
+            else -> s.demoAlertSecurity
+        }
+        val urlMatch = Regex("https?://\\S+").find(fullMsg)?.value
+        AlertDialog(
+            onDismissRequest = { selectedNotif = null },
+            containerColor = colors.background,
+            title = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isAr) "تفاصيل الإشعار" else "Notification Details",
+                        color = colors.textPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = notif.timestampLabel,
+                        color = colors.accent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = fullMsg,
+                        color = colors.textPrimary,
+                        fontSize = 13.sp,
+                        lineHeight = 20.sp
+                    )
+                    if (urlMatch != null) {
+                        Button(
+                            onClick = { runCatching { uriHandler.openUri(urlMatch) } },
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = if (isAr) "فتح الرابط / تنزيل الملف" else "Open Link / Download",
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(fullMsg))
+                        }
+                    ) {
+                        Text(if (isAr) "نسخ" else "Copy", color = colors.textSecondary)
+                    }
+                    TextButton(
+                        onClick = {
+                            onDeleteNotification(notif.id)
+                            selectedNotif = null
+                        }
+                    ) {
+                        Text(if (isAr) "حذف" else "Delete", color = colors.accent)
+                    }
+                    TextButton(onClick = { selectedNotif = null }) {
+                        Text(if (isAr) "إغلاق" else "Close", color = colors.accent)
+                    }
+                }
+            }
+        )
+    }
 
         Text(
             text = s.demoDisclaimer,

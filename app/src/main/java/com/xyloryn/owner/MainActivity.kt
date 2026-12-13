@@ -69,7 +69,11 @@ class MainActivity : FragmentActivity() {
                         }
 
                         uiState.biometricEnabled && !uiState.isUnlocked -> {
-                            BiometricLockScreen(onUnlocked = viewModel::unlockApp)
+                            BiometricLockScreen(
+                                language = uiState.language,
+                                appPasscode = uiState.appPasscode,
+                                onUnlocked = viewModel::unlockApp
+                            )
                         }
 
                         else -> {
@@ -152,6 +156,7 @@ class MainActivity : FragmentActivity() {
                                             onToggleClimate = viewModel::toggleClimate,
                                             onToggleDemoAlerts = viewModel::toggleDemoAlerts,
                                             onCheckWebMessages = viewModel::syncWebMessagesNow,
+                                            onDeleteNotification = viewModel::deleteNotification,
                                             onClearNotifications = viewModel::clearNotifications,
                                             contentPadding = innerPadding
                                         )
@@ -162,6 +167,7 @@ class MainActivity : FragmentActivity() {
                                             webSyncEnabled = uiState.webSyncEnabled,
                                             webChannelId = uiState.webChannelId,
                                             geminiApiKey = uiState.geminiApiKey,
+                                            appPasscode = uiState.appPasscode,
                                             appearanceMode = uiState.appearanceMode,
                                             themePalette = uiState.themePalette,
                                             language = uiState.language,
@@ -169,6 +175,7 @@ class MainActivity : FragmentActivity() {
                                             onUpdateProfile = viewModel::updateOwnerProfile,
                                             onUpdateWebSync = viewModel::setWebSyncConfig,
                                             onUpdateGeminiApiKey = viewModel::updateGeminiApiKey,
+                                            onUpdateAppPasscode = viewModel::updateAppPasscode,
                                             onSelectAppearanceMode = viewModel::setAppearanceMode,
                                             onSelectThemePalette = viewModel::setThemePalette,
                                             onSelectLanguage = viewModel::setLanguage,

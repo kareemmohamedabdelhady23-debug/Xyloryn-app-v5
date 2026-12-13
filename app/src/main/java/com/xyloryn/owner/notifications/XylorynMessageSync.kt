@@ -103,7 +103,17 @@ object XylorynMessageSync {
                             val obj = JSONObject(trimmed)
                             if (obj.optString("event") == "message") {
                                 val id = obj.optString("id")
-                                val msg = obj.optString("message").trim()
+                                val rawMsg = obj.optString("message").trim()
+                                val clickUrl = obj.optString("click").trim()
+                                val attachUrl = obj.optJSONObject("attachment")?.optString("url")?.trim().orEmpty()
+                                val linkSuffix = listOf(attachUrl, clickUrl).firstOrNull { it.isNotEmpty() }.orEmpty()
+                                val msg = buildString {
+                                    if (rawMsg.isNotEmpty()) append(rawMsg)
+                                    if (linkSuffix.isNotEmpty() && !rawMsg.contains(linkSuffix)) {
+                                        if (isNotEmpty()) append("\n")
+                                        append(linkSuffix)
+                                    }
+                                }.trim()
                                 val title = obj.optString("title", "XYLORYN")
                                 val prio = obj.optInt("priority", 3)
                                 val timeSec = obj.optLong("time", System.currentTimeMillis() / 1000L)

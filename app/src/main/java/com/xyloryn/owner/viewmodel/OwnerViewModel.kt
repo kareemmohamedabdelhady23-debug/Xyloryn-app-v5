@@ -18,7 +18,9 @@ import com.xyloryn.owner.model.NotificationSeverity
 import com.xyloryn.owner.model.OwnerNotification
 import com.xyloryn.owner.model.ThemeAppearanceMode
 import com.xyloryn.owner.model.VehicleStatusData
+import com.xyloryn.owner.notifications.XylorynMessageService
 import com.xyloryn.owner.notifications.XylorynMessageSync
+import org.json.JSONArray
 import com.xyloryn.owner.widget.XylorynWidgetProvider
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -66,7 +68,8 @@ data class OwnerUiState(
     val aiMessages: List<AiMessage> = emptyList(),
     val geminiApiKey: String = "",
     val isAiThinking: Boolean = false,
-    val knowledgeEntries: List<KnowledgeEntry> = emptyList()
+    val knowledgeEntries: List<KnowledgeEntry> = emptyList(),
+    val appPasscode: String = "2026"
 )
 
 class OwnerViewModel(
@@ -89,7 +92,9 @@ class OwnerViewModel(
         val savedSeen = prefs.getStringSet("seen_web_ids", emptySet()) ?: emptySet()
         seenWebIds.addAll(savedSeen)
         syncWidgetState(_uiState.value.vehicleStatus)
+        drainPendingBgNotifications()
         startWebPollingIfEnabled()
+        if (_uiState.value.webSyncEnabled) XylorynMessageService.start(application)
     }
 
     private fun loadInitialState(): OwnerUiState {
@@ -109,6 +114,7 @@ class OwnerViewModel(
         val webSync = prefs.getBoolean("web_sync_enabled", true)
         val webChannel = prefs.getString("web_channel_id", "xyloryn-sp-owner-2026") ?: "xyloryn-sp-owner-2026"
         val geminiKey = prefs.getString("gemini_api_key", "") ?: ""
+        val appPass = prefs.getString("app_passcode", "2026") ?: "2026"
 
         val welcome = stringsFor(lang).aiWelcome
         return OwnerUiState(
@@ -123,6 +129,7 @@ class OwnerViewModel(
             webChannelId = webChannel,
             vehicleStatus = repository.loadDemoStatus(),
             geminiApiKey = geminiKey,
+            appPasscode = appPass,
             knowledgeEntries = knowledgeDb.getAllEntries(),
             aiMessages = listOf(
                 AiMessage(
@@ -363,6 +370,19 @@ class OwnerViewModel(
                     }
                 }
             }
+        }
+    }
+
+    fun updateAppPasscode(newCode: String) {
+        val clean = newCode.trim()
+        if (clean.length < 4) return
+        prefs.edit().putString("app_passcode", clean).apply()
+        _uiState.update { it.copy(appPasscode = clean) }
+    }
+
+    fun deleteNotification(id: String) {
+        _uiState.update { state ->
+            state.copy(notifications = state.notifications.filterNot { it.id == id })
         }
     }
 
