@@ -27,6 +27,9 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -43,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.xyloryn.owner.i18n.LocalStrings
 import com.xyloryn.owner.i18n.formatLocalizedNumber
 import com.xyloryn.owner.model.AppLanguage
+import com.xyloryn.owner.model.ServiceRecord
 import com.xyloryn.owner.model.VehicleStatusData
 import com.xyloryn.owner.ui.theme.LiquidGlassCard
 import com.xyloryn.owner.ui.theme.LiquidGlassPill
@@ -55,6 +59,8 @@ fun VehicleScreen(
     onRefreshTelemetry: () -> Unit,
     onToggleLock: () -> Unit,
     onToggleCheckEngineTest: () -> Unit,
+    serviceRecords: List<ServiceRecord>,
+    onAskAiMechanic: () -> Unit,
     contentPadding: PaddingValues
 ) {
     val s = LocalStrings.current
@@ -370,6 +376,74 @@ fun VehicleScreen(
                     label = s.odometerLabel,
                     value = "${formatLocalizedNumber(status.odometerKm, language)} ${s.rangeUnitKm}"
                 )
+            }
+        }
+
+
+        // V6 Proactive AI Mechanic & Service Timeline
+        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+            val isAr = language == AppLanguage.AR
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Build,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isAr) "جدول الصيانة (خصم 7%)" else "Service Timeline (7% Discount)",
+                            color = colors.textPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    if (status.checkEngineWarning) {
+                        LiquidGlassPill(selected = true, onClick = onAskAiMechanic) {
+                            Text(
+                                text = if (isAr) "اسأل الميكانيكي الذكي" else "Ask AI Mechanic",
+                                color = colors.accent,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+                serviceRecords.forEach { rec ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = if (isAr) rec.titleAr else rec.titleEn,
+                                color = colors.textPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = if (isAr) rec.statusAr else rec.statusEn,
+                                color = colors.textSecondary,
+                                fontSize = 11.sp
+                            )
+                        }
+                        LiquidGlassPill {
+                            Text(
+                                text = "XYLORYN PAY -7%",
+                                color = colors.accent,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
             }
         }
 

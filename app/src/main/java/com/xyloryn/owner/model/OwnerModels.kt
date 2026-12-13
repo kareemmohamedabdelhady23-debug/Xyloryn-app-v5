@@ -76,6 +76,23 @@ data class KnowledgeEntry(
     val isBuiltIn: Boolean = false
 )
 
+data class SecurityLogEntry(
+    val id: String,
+    val title: String,
+    val timestamp: String,
+    val isAlert: Boolean = false
+)
+
+data class ServiceRecord(
+    val id: String,
+    val titleAr: String,
+    val titleEn: String,
+    val dueKm: Int,
+    val statusAr: String,
+    val statusEn: String,
+    val discountEligible: Boolean = true
+)
+
 data class VehicleStatusData(
     val isConnected: Boolean = true,
     val doorsLocked: Boolean = true,

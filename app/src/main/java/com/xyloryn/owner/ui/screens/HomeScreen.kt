@@ -97,6 +97,9 @@ fun HomeScreen(
     engineWarmupSeconds: Int,
     onToggleLights: () -> Unit,
     onToggleEngine: () -> Unit,
+    sentryMode: Boolean = false,
+    valetMode: Boolean = false,
+    guestKeyCode: String? = null,
     onOpenXylorynPay: () -> Unit,
     contentPadding: PaddingValues
 ) {
@@ -490,6 +493,47 @@ fun HomeScreen(
             }
         }
 
+
+
+        if (sentryMode || valetMode || guestKeyCode != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (sentryMode) {
+                    LiquidGlassPill(selected = true) {
+                        Text(
+                            text = if (language == AppLanguage.AR) "🛡️ الحراسة نشطة" else "🛡️ Sentry Armed",
+                            color = colors.accent,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                if (valetMode) {
+                    LiquidGlassPill(selected = true) {
+                        Text(
+                            text = if (language == AppLanguage.AR) "🔒 وضع الفاليه" else "🔒 Valet Active",
+                            color = Color(0xFFF59E0B),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                if (guestKeyCode != null) {
+                    LiquidGlassPill {
+                        Text(
+                            text = "🔑 $guestKeyCode",
+                            color = colors.textPrimary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
 
         // Remote Start Engine (Warm-Up) + XYLORYN PAY Card
         val isArHome = language == AppLanguage.AR

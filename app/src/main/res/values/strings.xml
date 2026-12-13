@@ -3,4 +3,12 @@
     <string name="app_name">XYLORYN</string>
     <string name="company_tagline">POWER | SILENCE | CONTROL</string>
     <string name="vehicle_model">XYLORYN SUPER EDITION SP</string>
+    <string name="shortcut_lock_short">Lock / Unlock</string>
+    <string name="shortcut_lock_long">Toggle XYLORYN Doors</string>
+    <string name="shortcut_engine_short">Start Engine</string>
+    <string name="shortcut_engine_long">Toggle XYLORYN Engine</string>
+    <string name="shortcut_ai_short">XYLORYN AI</string>
+    <string name="shortcut_ai_long">Open XYLORYN AI</string>
+    <string name="tile_lock_label">XYLORYN Lock</string>
+    <string name="tile_engine_label">XYLORYN Engine</string>
 </resources>

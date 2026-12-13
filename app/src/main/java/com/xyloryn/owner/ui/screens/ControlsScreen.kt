@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -20,6 +21,9 @@ import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
@@ -43,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,6 +56,7 @@ import com.xyloryn.owner.i18n.formatLocalizedNumber
 import com.xyloryn.owner.model.AppLanguage
 import com.xyloryn.owner.model.NotificationSeverity
 import com.xyloryn.owner.model.OwnerNotification
+import com.xyloryn.owner.model.SecurityLogEntry
 import com.xyloryn.owner.model.VehicleStatusData
 import com.xyloryn.owner.ui.theme.LiquidGlassCard
 import com.xyloryn.owner.ui.theme.LiquidGlassPill
@@ -62,6 +68,17 @@ fun ControlsScreen(
     language: AppLanguage,
     notifications: List<OwnerNotification>,
     demoAlertsEnabled: Boolean,
+    sentryMode: Boolean,
+    valetMode: Boolean,
+    guestKeyCode: String?,
+    guestKeyExpiryMillis: Long,
+    securityLogs: List<SecurityLogEntry>,
+    onTriggerAlarmTest: () -> Unit,
+    onToggleSentryMode: () -> Unit,
+    onToggleValetMode: (String?) -> Boolean,
+    onGenerateGuestKey: (Int) -> Unit,
+    onRevokeGuestKey: () -> Unit,
+    onSendCockpitAngle: (Int) -> Unit,
     onToggleLock: () -> Unit,
     onToggleTrunk: () -> Unit,
     onSetHeadlights: (Boolean) -> Unit,
@@ -85,6 +102,9 @@ fun ControlsScreen(
     val uriHandler = LocalUriHandler.current
     val clipboard = LocalClipboardManager.current
     val haptic = LocalHapticFeedback.current
+    var showValetUnlockDialog by remember { mutableStateOf(false) }
+    var valetPwdInput by remember { mutableStateOf("") }
+    var valetPwdError by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -466,6 +486,229 @@ fun ControlsScreen(
                     TextButton(onClick = { selectedNotif = null }) {
                         Text(if (isAr) "إغلاق" else "Close", color = colors.accent)
                     }
+                }
+            }
+        )
+    }
+
+
+        // V6 Laptop Cockpit Angle & Alarm Test
+        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isAr) "زوايا موقع اللاب واختبار الإنذار" else "Laptop Cockpit Angles & Alarm",
+                        color = colors.textPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    LiquidGlassPill(
+                        selected = false,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onTriggerAlarmTest()
+                        }
+                    ) {
+                        Text(
+                            text = if (isAr) "اختبار الإنذار 🔊" else "Alarm Test 🔊",
+                            color = Color(0xFFEF4444),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                val angleLabels = listOf("Front", "45° #1", "45° #2", "45° #3", "45° #4", "45° #5", "Side", "Rear")
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    angleLabels.forEachIndexed { idx, lbl ->
+                        LiquidGlassPill(onClick = { onSendCockpitAngle(idx) }) {
+                            Text(
+                                text = lbl,
+                                color = colors.textPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // V6 Sentry, Valet Mode & Guest Digital Key
+        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.Shield,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (isAr) "الحراسة، الفاليه ومفتاح الضيف" else "Sentry, Valet & Guest Key",
+                        color = colors.textPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                ControlSwitchRow(
+                    label = if (isAr) "وضع الحراسة (Sentry Mode • 64 حساس)" else "Sentry Mode (64 Perimeter Sensors)",
+                    checked = sentryMode,
+                    onCheckedChange = { onToggleSentryMode() }
+                )
+
+                ControlSwitchRow(
+                    label = if (isAr) "وضع الفاليه (قفل XYLORYN PAY و AI)" else "Valet Mode (Lock XYLORYN PAY & AI)",
+                    checked = valetMode,
+                    onCheckedChange = {
+                        if (valetMode) {
+                            valetPwdInput = ""
+                            valetPwdError = false
+                            showValetUnlockDialog = true
+                        } else {
+                            onToggleValetMode(null)
+                        }
+                    }
+                )
+
+                HorizontalDivider(color = colors.glassBorder)
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.Key,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (isAr) "مفتاح ضيف مؤقت (Guest Digital Key)" else "Temporary Guest Digital Key",
+                        color = colors.textPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                if (guestKeyCode != null) {
+                    val minsLeft = ((guestKeyExpiryMillis - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1L)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = guestKeyCode,
+                                color = colors.accent,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (isAr) "صالح لمدة $minsLeft دقيقة" else "Valid for $minsLeft min",
+                                color = colors.textSecondary,
+                                fontSize = 11.sp
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            LiquidGlassPill(onClick = { clipboard.setText(AnnotatedString(guestKeyCode)) }) {
+                                Text(if (isAr) "نسخ" else "Copy", color = colors.textPrimary, fontSize = 11.sp)
+                            }
+                            LiquidGlassPill(onClick = onRevokeGuestKey) {
+                                Text(if (isAr) "إلغاء" else "Revoke", color = Color(0xFFEF4444), fontSize = 11.sp)
+                            }
+                        }
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LiquidGlassPill(onClick = { onGenerateGuestKey(2) }) {
+                            Text(if (isAr) "إنشاء مفتاح (ساعتين)" else "Generate 2h Key", color = colors.accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        LiquidGlassPill(onClick = { onGenerateGuestKey(24) }) {
+                            Text(if (isAr) "إنشاء مفتاح (24 ساعة)" else "Generate 24h Key", color = colors.accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+
+                if (securityLogs.isNotEmpty()) {
+                    HorizontalDivider(color = colors.glassBorder)
+                    Text(
+                        text = if (isAr) "سجل الأمان الأخير:" else "Recent Security Log:",
+                        color = colors.textSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    securityLogs.take(3).forEach { entry ->
+                        Text(
+                            text = "• [${entry.timestamp}] ${entry.title}",
+                            color = if (entry.isAlert) Color(0xFFF59E0B) else colors.textSecondary,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+
+    if (showValetUnlockDialog) {
+        AlertDialog(
+            onDismissRequest = { showValetUnlockDialog = false },
+            containerColor = colors.cardSurface,
+            title = {
+                Text(
+                    text = if (isAr) "إلغاء وضع الفاليه" else "Disable Valet Mode",
+                    color = colors.textPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (isAr) "أدخل كلمة مرور التطبيق لإلغاء القفل:" else "Enter App Passcode to unlock Valet Mode:",
+                        color = colors.textSecondary,
+                        fontSize = 12.sp
+                    )
+                    OutlinedTextField(
+                        value = valetPwdInput,
+                        onValueChange = { valetPwdInput = it; valetPwdError = false },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (valetPwdError) {
+                        Text(
+                            text = if (isAr) "كلمة المرور غير صحيحة" else "Incorrect passcode",
+                            color = Color(0xFFEF4444),
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (onToggleValetMode(valetPwdInput)) {
+                        showValetUnlockDialog = false
+                    } else {
+                        valetPwdError = true
+                    }
+                }) {
+                    Text(if (isAr) "تأكيد" else "Unlock", color = colors.accent)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showValetUnlockDialog = false }) {
+                    Text(if (isAr) "إلغاء" else "Cancel", color = colors.textSecondary)
                 }
             }
         )

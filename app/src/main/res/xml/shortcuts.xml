@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="lock_toggle"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_lock_short"
+        android:shortcutLongLabel="@string/shortcut_lock_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.xyloryn.owner"
+            android:targetClass="com.xyloryn.owner.MainActivity">
+            <extra android:name="shortcut_action" android:value="lock_toggle" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="engine_toggle"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_engine_short"
+        android:shortcutLongLabel="@string/shortcut_engine_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.xyloryn.owner"
+            android:targetClass="com.xyloryn.owner.MainActivity">
+            <extra android:name="shortcut_action" android:value="engine_toggle" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="open_ai"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_ai_short"
+        android:shortcutLongLabel="@string/shortcut_ai_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.xyloryn.owner"
+            android:targetClass="com.xyloryn.owner.MainActivity">
+            <extra android:name="shortcut_action" android:value="open_ai" />
+        </intent>
+    </shortcut>
+</shortcuts>

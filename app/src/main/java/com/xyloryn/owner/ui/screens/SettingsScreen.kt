@@ -86,6 +86,8 @@ fun SettingsScreen(
     ownerEmail: String,
     webSyncEnabled: Boolean,
     webChannelId: String,
+    webRemoteEnabled: Boolean,
+    remotePairingCode: String,
     geminiApiKey: String,
     appPasscode: String,
     appearanceMode: ThemeAppearanceMode,
@@ -94,6 +96,7 @@ fun SettingsScreen(
     biometricEnabled: Boolean,
     onUpdateProfile: (String, String) -> Unit,
     onUpdateWebSync: (Boolean, String) -> Unit,
+    onUpdateWebRemote: (Boolean, String) -> Unit,
     onUpdateGeminiApiKey: (String) -> Unit,
     onUpdateAppPasscode: (String) -> Unit,
     onOpenXylorynPay: () -> Unit,
@@ -107,6 +110,8 @@ fun SettingsScreen(
     val colors = LocalXylorynColors.current
     var showEditAccount by remember { mutableStateOf(false) }
     var showEditChannel by remember { mutableStateOf(false) }
+    var pairCodeDraft by remember(remotePairingCode) { mutableStateOf(remotePairingCode) }
+    var pairCodeSaved by remember { mutableStateOf(false) }
     var apiKeyDraft by remember(geminiApiKey) { mutableStateOf(geminiApiKey) }
     var apiKeySaved by remember { mutableStateOf(false) }
     var passcodeDraft by remember(appPasscode) { mutableStateOf(appPasscode) }
@@ -439,6 +444,78 @@ fun SettingsScreen(
             }
         }
 
+
+
+        // Laptop Live Cockpit Pairing (V6)
+        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+            val isAr = language == AppLanguage.AR
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.Badge,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (isAr) "ربط موقع اللاب توب (Live Cockpit)" else "Laptop Live Cockpit Pairing",
+                        color = colors.textPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = if (isAr) "تفعيل التحكم الفوري في الموقع" else "Enable Live Cockpit Remote",
+                        color = colors.textPrimary,
+                        fontSize = 13.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(
+                        checked = webRemoteEnabled,
+                        onCheckedChange = { onUpdateWebRemote(it, remotePairingCode) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = colors.accent,
+                            uncheckedThumbColor = colors.textSecondary,
+                            uncheckedTrackColor = colors.glassSurface
+                        )
+                    )
+                }
+                OutlinedTextField(
+                    value = pairCodeDraft,
+                    onValueChange = { pairCodeDraft = it.uppercase(); pairCodeSaved = false },
+                    label = { Text(if (isAr) "كود الربط المشترك (مثال: XYL-8492)" else "Shared Pairing Code (e.g. XYL-8492)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (pairCodeSaved) (if (isAr) "تم حفظ كود الربط ✓" else "Pairing code saved ✓") else "Channel: xyloryn-remote-$remotePairingCode",
+                        color = if (pairCodeSaved) colors.accent else colors.textSecondary,
+                        fontSize = 11.sp
+                    )
+                    Button(
+                        onClick = {
+                            onUpdateWebRemote(webRemoteEnabled, pairCodeDraft)
+                            pairCodeSaved = true
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
+                    ) {
+                        Text(if (isAr) "حفظ الكود" else "Save Code", color = Color.White, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
 
         // XYLORYN AI Agent (Gemini API Key)
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
