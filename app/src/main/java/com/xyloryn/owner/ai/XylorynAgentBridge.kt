@@ -10,6 +10,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 
 enum class AgentAction {
     LOCK,
@@ -130,12 +131,21 @@ object XylorynAgentBridge {
             )
         }
 
-        val models = listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash")
+        val encodedKey = URLEncoder.encode(apiKey, "UTF-8")
+        val initialModels = listOf(
+            "gemini-3.5-flash-lite",
+            "gemini-4-hydrogen",
+            "gemini-3.8-flash",
+            "gemini-3.6-flash",
+            "gemini-2.5-flash"
+        )
         var lastError: String? = null
-        for (model in models) {
-            val result = runCatching {
+
+        fun tryModel(modelId: String): AgentResponse? {
+            return runCatching {
+                val cleanModel = modelId.removePrefix("models/")
                 val endpoint =
-                    "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
+                    "https://generativelanguage.googleapis.com/v1beta/models/$cleanModel:generateContent?key=$encodedKey"
                 val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 10000
@@ -150,7 +160,7 @@ object XylorynAgentBridge {
                 if (code !in 200..299) {
                     val errBody = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
                     conn.disconnect()
-                    lastError = "HTTP $code" + if (errBody.isNotBlank()) " (${errBody.take(80)})" else ""
+                    lastError = "HTTP $code" + if (errBody.isNotBlank()) " (${errBody.take(100)})" else ""
                     null
                 } else {
                     val body = conn.inputStream.bufferedReader().use { it.readText() }
@@ -171,9 +181,70 @@ object XylorynAgentBridge {
                 lastError = it.message
                 null
             }
+        }
+
+        for (model in initialModels) {
+            val result = tryModel(model)
             if (result != null) return@withContext result to null
         }
+
+        // Auto-discover active generateContent models on this API key if hardcoded names returned 404
+        val discovered = discoverGenerateContentModels(encodedKey).filterNot { it in initialModels }
+        for (model in discovered.take(5)) {
+            val result = tryModel(model)
+            if (result != null) return@withContext result to null
+        }
+
         null to lastError
+    }
+
+
+    private fun discoverGenerateContentModels(encodedKey: String): List<String> {
+        return runCatching {
+            val url = URL("https://generativelanguage.googleapis.com/v1beta/models?key=$encodedKey")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 8000
+                readTimeout = 8000
+            }
+            if (conn.responseCode !in 200..299) {
+                conn.disconnect()
+                return emptyList()
+            }
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            conn.disconnect()
+            val arr = JSONObject(body).optJSONArray("models") ?: return emptyList()
+            val candidates = mutableListOf<String>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val name = obj.optString("name").removePrefix("models/")
+                val methods = obj.optJSONArray("supportedGenerationMethods") ?: continue
+                var supportsGenerate = false
+                for (j in 0 until methods.length()) {
+                    if (methods.optString(j) == "generateContent") {
+                        supportsGenerate = true
+                        break
+                    }
+                }
+                val lower = name.lowercase()
+                val isTextChat = lower.contains("gemini") &&
+                    !lower.contains("image") &&
+                    !lower.contains("tts") &&
+                    !lower.contains("embedding") &&
+                    !lower.contains("live") &&
+                    !lower.contains("robotics")
+                if (supportsGenerate && isTextChat) {
+                    candidates.add(name)
+                }
+            }
+            candidates.sortedByDescending {
+                when {
+                    it.contains("flash") -> 3
+                    it.contains("hydrogen") -> 2
+                    else -> 1
+                }
+            }
+        }.getOrDefault(emptyList())
     }
 
     private fun parseActionTags(rawText: String, language: AppLanguage): AgentResponse {
