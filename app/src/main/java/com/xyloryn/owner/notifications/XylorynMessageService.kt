@@ -140,7 +140,7 @@ class XylorynMessageService : Service() {
                 }
             )
             prefs.edit()
-                .putStringSet("seen_web_ids", seen.takeLast(120).toSet())
+                .putStringSet("seen_web_ids", seen.toList().takeLast(120).toSet())
                 .putString("pending_web_json", pendingArr.toString())
                 .apply()
 

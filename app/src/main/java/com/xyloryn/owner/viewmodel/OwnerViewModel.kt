@@ -154,6 +154,39 @@ class OwnerViewModel(
         }
     }
 
+    private fun drainPendingBgNotifications() {
+        val raw = prefs.getString("pending_web_json", "[]") ?: "[]"
+        val arr = runCatching { JSONArray(raw) }.getOrDefault(JSONArray())
+        if (arr.length() == 0) return
+        val extra = mutableListOf<OwnerNotification>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val prio = o.optInt("prio", 3)
+            val sev = when {
+                prio >= 4 -> NotificationSeverity.PRIORITY
+                prio == 2 -> NotificationSeverity.ADVISORY
+                else -> NotificationSeverity.INFO
+            }
+            extra.add(
+                OwnerNotification(
+                    id = o.optString("id"),
+                    messageKey = "web",
+                    customMessage = o.optString("text"),
+                    timestampLabel = o.optString("time"),
+                    severity = sev
+                )
+            )
+        }
+        prefs.edit().putString("pending_web_json", "[]").apply()
+        if (extra.isNotEmpty()) {
+            _uiState.update { state ->
+                val existingIds = state.notifications.map { it.id }.toSet()
+                val uniqueNew = extra.filterNot { it.id in existingIds }.reversed()
+                state.copy(notifications = (uniqueNew + state.notifications).take(30))
+            }
+        }
+    }
+
     private fun startWebPollingIfEnabled() {
         webPollJob?.cancel()
         if (!_uiState.value.webSyncEnabled) return
