@@ -272,6 +272,8 @@ class MainActivity : FragmentActivity() {
                                             onCheckWebMessages = viewModel::syncWebMessagesNow,
                                             onDeleteNotification = viewModel::deleteNotification,
                                             onClearNotifications = viewModel::clearNotifications,
+                                            onReinflateTire = viewModel::reinflateTire,
+                                            onSimulateTirePuncture = viewModel::simulateTirePuncture,
                                             contentPadding = innerPadding
                                         )
 

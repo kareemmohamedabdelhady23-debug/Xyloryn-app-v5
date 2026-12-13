@@ -19,6 +19,8 @@ import com.xyloryn.owner.model.OwnerNotification
 import com.xyloryn.owner.model.SecurityLogEntry
 import com.xyloryn.owner.model.ServiceRecord
 import com.xyloryn.owner.model.ThemeAppearanceMode
+import com.xyloryn.owner.model.TirePosition
+import com.xyloryn.owner.model.TireStatus
 import com.xyloryn.owner.model.VehicleStatusData
 import com.xyloryn.owner.notifications.XylorynMessageService
 import com.xyloryn.owner.notifications.XylorynMessageSync
@@ -131,17 +133,23 @@ class OwnerViewModel(
 
     private var alertJob: Job? = null
     private var webPollJob: Job? = null
+    private var telemetryPollJob: Job? = null
     private var engineJob: Job? = null
     private val seenWebIds = mutableSetOf<String>()
+    private val seenTelemetryIds = mutableSetOf<String>()
 
     init {
         XylorynMessageSync.ensureNotificationChannel(application)
         val savedSeen = prefs.getStringSet("seen_web_ids", emptySet()) ?: emptySet()
         seenWebIds.addAll(savedSeen)
+        val savedTelSeen = prefs.getStringSet("seen_telemetry_ids", emptySet()) ?: emptySet()
+        seenTelemetryIds.addAll(savedTelSeen)
         syncWidgetState(_uiState.value.vehicleStatus, _uiState.value.sentryMode)
         drainPendingBgNotifications()
+        drainPendingTireTelemetry()
         startWebPollingIfEnabled()
-        if (_uiState.value.webSyncEnabled) XylorynMessageService.start(application)
+        startTelemetryPollingIfEnabled()
+        if (_uiState.value.webSyncEnabled || _uiState.value.webRemoteEnabled) XylorynMessageService.start(application)
     }
 
     private fun loadInitialState(): OwnerUiState {
@@ -220,7 +228,7 @@ class OwnerViewModel(
         }
     }
 
-    private fun sendRemote(cmd: String, on: Boolean? = null, temp: Int? = null, index: Int? = null) {
+    private fun sendRemote(cmd: String, on: Boolean? = null, temp: Int? = null, index: Int? = null, tire: String? = null) {
         val st = _uiState.value
         XylorynWebRemote.sendCommand(
             enabled = st.webRemoteEnabled,
@@ -228,7 +236,8 @@ class OwnerViewModel(
             cmd = cmd,
             on = on,
             temp = temp,
-            index = index
+            index = index,
+            tire = tire
         )
     }
 
@@ -334,6 +343,7 @@ class OwnerViewModel(
             .putString("remote_pairing_code", cleanCode)
             .apply()
         _uiState.update { it.copy(webRemoteEnabled = enabled, remotePairingCode = cleanCode) }
+        startTelemetryPollingIfEnabled()
     }
 
     fun sendCockpitAngle(index: Int) {
@@ -826,12 +836,148 @@ class OwnerViewModel(
         syncWidgetState(updated)
     }
 
+
+    private fun drainPendingTireTelemetry() {
+        val raw = prefs.getString("pending_tire_json", "[]") ?: "[]"
+        val arr = runCatching { JSONArray(raw) }.getOrDefault(JSONArray())
+        if (arr.length() == 0) return
+        prefs.edit().putString("pending_tire_json", "[]").apply()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val pos = TirePosition.entries.firstOrNull { it.code == o.optString("tire") } ?: continue
+            applyTireStatus(
+                position = pos,
+                psi = o.optInt("psi", 35),
+                fillPercent = o.optInt("fillPercent", 97),
+                punctured = o.optBoolean("punctured", false),
+                notifySystem = false
+            )
+        }
+    }
+
+    private fun startTelemetryPollingIfEnabled() {
+        telemetryPollJob?.cancel()
+        if (!_uiState.value.webRemoteEnabled) return
+        telemetryPollJob = viewModelScope.launch {
+            while (true) {
+                val st = _uiState.value
+                if (!st.webRemoteEnabled) break
+                val events = XylorynWebRemote.fetchTireTelemetryEvents(st.remotePairingCode, seenTelemetryIds)
+                if (events.isNotEmpty()) {
+                    prefs.edit().putStringSet("seen_telemetry_ids", seenTelemetryIds.toList().takeLast(120).toSet()).apply()
+                    events.forEach { ev ->
+                        applyTireStatus(
+                            position = ev.position,
+                            psi = ev.psi,
+                            fillPercent = ev.fillPercent,
+                            punctured = ev.punctured,
+                            notifySystem = true
+                        )
+                    }
+                }
+                delay(3_000L)
+            }
+        }
+    }
+
+    fun applyTireStatus(
+        position: TirePosition,
+        psi: Int,
+        fillPercent: Int,
+        punctured: Boolean,
+        notifySystem: Boolean = true
+    ) {
+        val updatedTire = TireStatus(
+            position = position,
+            psi = psi.coerceIn(0, 60),
+            fillPercent = fillPercent.coerceIn(0, 100),
+            punctured = punctured
+        )
+        val isAr = _uiState.value.language == AppLanguage.AR
+        val tireLabelAr = when (position) {
+            TirePosition.FL -> "الأمامي الشمال (FL)"
+            TirePosition.FR -> "الأمامي اليمين (FR)"
+            TirePosition.RL -> "الخلفي الشمال (RL)"
+            TirePosition.RR -> "الخلفي اليمين (RR)"
+        }
+        val tireLabelEn = when (position) {
+            TirePosition.FL -> "Front Left (FL)"
+            TirePosition.FR -> "Front Right (FR)"
+            TirePosition.RL -> "Rear Left (RL)"
+            TirePosition.RR -> "Rear Right (RR)"
+        }
+
+        _uiState.update { state ->
+            val vs = state.vehicleStatus
+            val newVs = when (position) {
+                TirePosition.FL -> vs.copy(tireFL = updatedTire)
+                TirePosition.FR -> vs.copy(tireFR = updatedTire)
+                TirePosition.RL -> vs.copy(tireRL = updatedTire)
+                TirePosition.RR -> vs.copy(tireRR = updatedTire)
+            }
+            val updatedNotifs = if (punctured) {
+                val msg = if (isAr) {
+                    "⚠️ تحذير: الكوتش $tireLabelAr اتخرم! الضغط هبط إلى ${updatedTire.psi} PSI (${updatedTire.fillPercent}%)"
+                } else {
+                    "⚠️ Warning: $tireLabelEn tire punctured! Pressure dropped to ${updatedTire.psi} PSI (${updatedTire.fillPercent}%)"
+                }
+                val notif = OwnerNotification(
+                    id = "tire_${position.code}_${System.currentTimeMillis()}",
+                    messageKey = "tire_puncture",
+                    customMessage = msg,
+                    timestampLabel = nowTime(),
+                    severity = NotificationSeverity.PRIORITY
+                )
+                (listOf(notif) + state.notifications).take(30)
+            } else {
+                state.notifications
+            }
+            state.copy(vehicleStatus = newVs, notifications = updatedNotifs)
+        }
+
+        if (punctured) {
+            val logTitle = if (isAr) {
+                "تحذير: الكوتش $tireLabelAr اتخرم (${updatedTire.psi} PSI)"
+            } else {
+                "Tire Puncture Alert: $tireLabelEn (${updatedTire.psi} PSI)"
+            }
+            appendSecurityLog(logTitle, isAlert = true)
+            if (notifySystem) {
+                val title = if (isAr) "⚠️ تحذير: الكوتش اتخرم!" else "⚠️ Tire Puncture Alert!"
+                val body = if (isAr) {
+                    "الكوتش $tireLabelAr مفسي — الضغط ${updatedTire.psi} PSI (${updatedTire.fillPercent}%)"
+                } else {
+                    "$tireLabelEn tire punctured — ${updatedTire.psi} PSI (${updatedTire.fillPercent}%)"
+                }
+                XylorynMessageSync.showSystemNotification(
+                    context = getApplication(),
+                    title = title,
+                    message = body,
+                    notifId = ("tire_live_${position.code}").hashCode()
+                )
+            }
+        }
+    }
+
+    fun reinflateTire(position: TirePosition) {
+        val defaultPsi = if (position == TirePosition.FL || position == TirePosition.FR) 35 else 36
+        val defaultFill = if (position == TirePosition.FL || position == TirePosition.FR) 97 else 98
+        applyTireStatus(position, defaultPsi, defaultFill, punctured = false, notifySystem = false)
+        sendRemote("INFLATE_TIRE", tire = position.code)
+        appendSecurityLog("Tire ${position.code} re-inflated to $defaultPsi PSI", isAlert = false)
+    }
+
+    fun simulateTirePuncture(position: TirePosition) {
+        applyTireStatus(position, psi = 14, fillPercent = 38, punctured = true, notifySystem = true)
+    }
+
     private fun nowTime(): String =
         SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
 
     override fun onCleared() {
         alertJob?.cancel()
         webPollJob?.cancel()
+        telemetryPollJob?.cancel()
         engineJob?.cancel()
         super.onCleared()
     }

@@ -35,6 +35,7 @@ class XylorynMessageService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var streamJob: Job? = null
+    private var telemetryJob: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -47,11 +48,13 @@ class XylorynMessageService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val prefs = getSharedPreferences("xyloryn_v5_prefs", Context.MODE_PRIVATE)
         val enabled = prefs.getBoolean("web_sync_enabled", true)
-        if (!enabled) {
+        val remoteEnabled = prefs.getBoolean("web_remote_enabled", true)
+        if (!enabled && !remoteEnabled) {
             stopSelf()
             return START_NOT_STICKY
         }
-        startListeningLoop()
+        if (enabled) startListeningLoop()
+        if (remoteEnabled) startTelemetryLoop()
         return START_STICKY
     }
 
@@ -96,6 +99,112 @@ class XylorynMessageService : Service() {
         }
     }
 
+    private fun startTelemetryLoop() {
+        if (telemetryJob?.isActive == true) return
+        telemetryJob = serviceScope.launch {
+            while (isActive) {
+                val prefs = getSharedPreferences("xyloryn_v5_prefs", Context.MODE_PRIVATE)
+                val remoteEnabled = prefs.getBoolean("web_remote_enabled", true)
+                val pairCode = XylorynWebRemote.normalizeCode(
+                    prefs.getString("remote_pairing_code", "XYL-8492") ?: "XYL-8492"
+                )
+                if (!remoteEnabled) {
+                    delay(5000)
+                    continue
+                }
+
+                runCatching {
+                    val topic = "xyloryn-telemetry-$pairCode"
+                    val url = URL("https://ntfy.sh/$topic/json?since=10m")
+                    val conn = (url.openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 10000
+                        readTimeout = 65000
+                    }
+                    if (conn.responseCode in 200..299) {
+                        BufferedReader(InputStreamReader(conn.inputStream)).use { reader ->
+                            var line = reader.readLine()
+                            while (line != null && isActive) {
+                                val trimmed = line.trim()
+                                if (trimmed.isNotEmpty()) {
+                                    handleTelemetryLine(trimmed)
+                                }
+                                line = reader.readLine()
+                            }
+                        }
+                    }
+                    conn.disconnect()
+                }
+                delay(3500)
+            }
+        }
+    }
+
+    private fun handleTelemetryLine(jsonLine: String) {
+        runCatching {
+            val obj = JSONObject(jsonLine)
+            if (obj.optString("event") != "message") return
+            val id = obj.optString("id")
+            if (id.isEmpty()) return
+
+            val prefs = getSharedPreferences("xyloryn_v5_prefs", Context.MODE_PRIVATE)
+            val seen = (prefs.getStringSet("seen_telemetry_ids", emptySet()) ?: emptySet()).toMutableSet()
+            if (!seen.add(id)) return
+
+            val rawMsg = obj.optString("message").trim()
+            if (!rawMsg.startsWith("{")) return
+            val payload = JSONObject(rawMsg)
+            if (payload.optString("eventType") != "TIRE_STATUS") return
+
+            val tireCode = payload.optString("tire").uppercase()
+            if (tireCode !in listOf("FL", "FR", "RL", "RR")) return
+            val psi = payload.optInt("psi", 35).coerceIn(0, 60)
+            val fill = payload.optInt("fillPercent", ((psi * 100) / 36).coerceIn(0, 100)).coerceIn(0, 100)
+            val punctured = payload.optBoolean("punctured", psi < 24)
+            val timeSec = obj.optLong("time", System.currentTimeMillis() / 1000L)
+            val timeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timeSec * 1000L))
+
+            val pendingRaw = prefs.getString("pending_tire_json", "[]") ?: "[]"
+            val pendingArr = runCatching { JSONArray(pendingRaw) }.getOrDefault(JSONArray())
+            pendingArr.put(
+                JSONObject().apply {
+                    put("id", id)
+                    put("tire", tireCode)
+                    put("psi", psi)
+                    put("fillPercent", fill)
+                    put("punctured", punctured)
+                    put("time", timeStr)
+                }
+            )
+            prefs.edit()
+                .putStringSet("seen_telemetry_ids", seen.toList().takeLast(120).toSet())
+                .putString("pending_tire_json", pendingArr.toString())
+                .apply()
+
+            if (punctured) {
+                val lang = prefs.getString("language", "en") ?: "en"
+                val tireLabelAr = when (tireCode) {
+                    "FL" -> "الأمامي الشمال (FL)"
+                    "FR" -> "الأمامي اليمين (FR)"
+                    "RL" -> "الخلفي الشمال (RL)"
+                    else -> "الخلفي اليمين (RR)"
+                }
+                val title = if (lang == "ar") "⚠️ تحذير: الكوتش اتخرم!" else "⚠️ Tire Puncture Alert!"
+                val body = if (lang == "ar") {
+                    "الكوتش $tireLabelAr مفسي/مخروم — الضغط هبط إلى $psi PSI ($fill%)"
+                } else {
+                    "Tire $tireCode punctured! Pressure dropped to $psi PSI ($fill%)"
+                }
+                XylorynMessageSync.showSystemNotification(
+                    context = this,
+                    title = title,
+                    message = body,
+                    notifId = ("tire_$id").hashCode()
+                )
+            }
+        }
+    }
+
     private fun handleStreamLine(jsonLine: String, cleanTopic: String) {
         runCatching {
             val obj = JSONObject(jsonLine)
@@ -128,7 +237,6 @@ class XylorynMessageService : Service() {
             val displayTitle = if (title != cleanTopic) title else "XYLORYN"
             val combinedText = if (displayTitle != "XYLORYN") "$displayTitle: $fullMsg" else fullMsg
 
-            // Save seen ID + queue for in-app Notification Center
             val pendingRaw = prefs.getString("pending_web_json", "[]") ?: "[]"
             val pendingArr = runCatching { JSONArray(pendingRaw) }.getOrDefault(JSONArray())
             pendingArr.put(
@@ -179,7 +287,7 @@ class XylorynMessageService : Service() {
         return NotificationCompat.Builder(this, BG_CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("XYLORYN")
-            .setContentText("Connected • Listening for messages")
+            .setContentText("Connected • Listening for alerts & telemetry")
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setOngoing(true)
             .setSilent(true)
@@ -189,6 +297,7 @@ class XylorynMessageService : Service() {
 
     override fun onDestroy() {
         streamJob?.cancel()
+        telemetryJob?.cancel()
         serviceScope.cancel()
         super.onDestroy()
     }

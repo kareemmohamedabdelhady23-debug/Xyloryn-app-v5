@@ -46,6 +46,20 @@ enum class Vehicle3DPart {
     ENGINE
 }
 
+enum class TirePosition(val code: String) {
+    FL("FL"),
+    FR("FR"),
+    RL("RL"),
+    RR("RR")
+}
+
+data class TireStatus(
+    val position: TirePosition,
+    val psi: Int = 35,
+    val fillPercent: Int = 97,
+    val punctured: Boolean = false
+)
+
 enum class NotificationSeverity {
     INFO,
     ADVISORY,
@@ -114,5 +128,9 @@ data class VehicleStatusData(
     val odometerKm: Int = 1430,
     val tripDistanceKm: Double = 42.6,
     val tripDurationMin: Int = 38,
-    val tripAvgSpeedKmh: Int = 67
+    val tripAvgSpeedKmh: Int = 67,
+    val tireFL: TireStatus = TireStatus(TirePosition.FL, psi = 35, fillPercent = 97, punctured = false),
+    val tireFR: TireStatus = TireStatus(TirePosition.FR, psi = 35, fillPercent = 97, punctured = false),
+    val tireRL: TireStatus = TireStatus(TirePosition.RL, psi = 36, fillPercent = 98, punctured = false),
+    val tireRR: TireStatus = TireStatus(TirePosition.RR, psi = 36, fillPercent = 98, punctured = false)
 )
