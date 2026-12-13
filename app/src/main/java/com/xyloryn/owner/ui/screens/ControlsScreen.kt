@@ -664,7 +664,7 @@ fun ControlsScreen(
     if (showValetUnlockDialog) {
         AlertDialog(
             onDismissRequest = { showValetUnlockDialog = false },
-            containerColor = colors.cardSurface,
+            containerColor = colors.glassElevated,
             title = {
                 Text(
                     text = if (isAr) "إلغاء وضع الفاليه" else "Disable Valet Mode",
