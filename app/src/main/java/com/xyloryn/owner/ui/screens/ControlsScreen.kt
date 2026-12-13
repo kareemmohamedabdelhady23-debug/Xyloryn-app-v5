@@ -1,6 +1,18 @@
 package com.xyloryn.owner.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,6 +42,8 @@ import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -57,7 +71,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.painterResource
+import com.xyloryn.owner.R
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
@@ -169,67 +186,16 @@ fun ControlsScreen(
             }
         }
 
-        // Sub-Tabs inside Controls (Controls | Lighting | Tires)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // Vertical Stacked Tabs (عمودي تحت بعض)
+        VerticalSectionTab(
+            title = if (isAr) "١. التحكم والأمان والمناخ" else "1. Controls, Security & Climate",
+            subtitle = if (isAr) "الأبواب، المحرك، التكييف، الإشعارات، الفاليه" else "Doors, Engine, Climate, Alerts, Valet",
+            expanded = activeSubTab == ControlsSubTab.GENERAL,
+            badgeText = if (status.doorsLocked) (if (isAr) "مقفول" else "LOCKED") else (if (isAr) "مفتوح" else "OPEN"),
+            badgeColor = colors.accent,
+            onClick = { activeSubTab = ControlsSubTab.GENERAL }
         ) {
-            LiquidGlassPill(
-                selected = activeSubTab == ControlsSubTab.GENERAL,
-                onClick = { activeSubTab = ControlsSubTab.GENERAL }
-            ) {
-                Text(
-                    text = if (isAr) "التحكم والأمان" else "Controls",
-                    color = if (activeSubTab == ControlsSubTab.GENERAL) colors.accent else colors.textPrimary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            LiquidGlassPill(
-                selected = activeSubTab == ControlsSubTab.LIGHTING,
-                onClick = { activeSubTab = ControlsSubTab.LIGHTING }
-            ) {
-                Text(
-                    text = if (isAr) "الإضاءة والزوايا" else "Lighting & Angles",
-                    color = if (activeSubTab == ControlsSubTab.LIGHTING) colors.accent else colors.textPrimary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            LiquidGlassPill(
-                selected = activeSubTab == ControlsSubTab.TIRES,
-                onClick = { activeSubTab = ControlsSubTab.TIRES }
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = if (isAr) "الإطارات (Tires)" else "Tires (TPMS)",
-                        color = if (anyTirePunctured) Color(0xFFEF4444)
-                        else if (activeSubTab == ControlsSubTab.TIRES) colors.accent
-                        else colors.textPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    if (anyTirePunctured) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFEF4444))
-                        )
-                    }
-                }
-            }
-        }
-
-        when (activeSubTab) {
-            ControlsSubTab.GENERAL -> {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // Security Controls
                 LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -592,9 +558,17 @@ fun ControlsScreen(
                     }
                 }
             }
+        }
 
-            ControlsSubTab.LIGHTING -> {
-                // Lighting Controls (Live-linked to 3D GLB & Web Studio)
+        VerticalSectionTab(
+            title = if (isAr) "٢. أنظمة الإضاءة والزوايا" else "2. Lighting & Cockpit Angles",
+            subtitle = if (isAr) "المصابيح الأمامية، DRL، الخلفية، والإنذار" else "Headlights, DRL, Taillights, Alarm",
+            expanded = activeSubTab == ControlsSubTab.LIGHTING,
+            badgeText = if (status.headlightsOn || status.taillightsOn) "ON" else "OFF",
+            badgeColor = if (status.headlightsOn || status.taillightsOn) Color(0xFF10B981) else colors.textSecondary,
+            onClick = { activeSubTab = ControlsSubTab.LIGHTING }
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 LiquidGlassCard(modifier = Modifier.fillMaxWidth(), highlightAccent = true) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -639,7 +613,6 @@ fun ControlsScreen(
                     }
                 }
 
-                // V6 Laptop Cockpit Angle & Alarm Test
                 LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
@@ -689,15 +662,22 @@ fun ControlsScreen(
                     }
                 }
             }
+        }
 
-            ControlsSubTab.TIRES -> {
-                TiresTabContent(
-                    status = status,
-                    isAr = isAr,
-                    onReinflateTire = onReinflateTire,
-                    onSimulateTirePuncture = onSimulateTirePuncture
-                )
-            }
+        VerticalSectionTab(
+            title = if (isAr) "٣. الإطارات وضغط الكوتش (Tires TPMS)" else "3. Tires & TPMS Roof View",
+            subtitle = if (isAr) "منظور السقف الشفاف ومؤشر الامتلاء الفوري" else "Transparent overhead chassis & live PSI bars",
+            expanded = activeSubTab == ControlsSubTab.TIRES,
+            badgeText = if (anyTirePunctured) (if (isAr) "ثقب!" else "FLAT!") else "4/4 OK",
+            badgeColor = if (anyTirePunctured) Color(0xFFEF4444) else Color(0xFF10B981),
+            onClick = { activeSubTab = ControlsSubTab.TIRES }
+        ) {
+            TiresTabContent(
+                status = status,
+                isAr = isAr,
+                onReinflateTire = onReinflateTire,
+                onSimulateTirePuncture = onSimulateTirePuncture
+            )
         }
 
         selectedNotif?.let { notif ->
@@ -1023,155 +1003,152 @@ private fun TiresTabContent(
 }
 
 @Composable
+private fun VerticalSectionTab(
+    title: String,
+    subtitle: String,
+    expanded: Boolean,
+    badgeText: String,
+    badgeColor: Color,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val colors = LocalXylorynColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LiquidGlassCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick),
+            contentPadding = 14.dp,
+            highlightAccent = expanded
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = title,
+                        color = if (expanded) colors.accent else colors.textPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = subtitle,
+                        color = colors.textSecondary,
+                        fontSize = 11.sp
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(badgeColor.copy(alpha = 0.16f))
+                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = badgeText,
+                            color = badgeColor,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Icon(
+                        imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = null,
+                        tint = colors.textSecondary
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(tween(260, easing = FastOutSlowInEasing)) + fadeIn(tween(220)),
+            exit = shrinkVertically(tween(200)) + fadeOut(tween(180))
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
 private fun TransparentTopDownCarCanvas(
     status: VehicleStatusData,
     isDark: Boolean,
     accent: Color,
     modifier: Modifier = Modifier
 ) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val cx = w / 2f
-        val carW = (w * 0.34f).coerceIn(110f, 165f)
-        val carH = h * 0.84f
-        val left = cx - carW / 2f
-        val top = (h - carH) / 2f
-        val right = cx + carW / 2f
-        val bottom = top + carH
+    val infinite = rememberInfiniteTransition(label = "tireGlow")
+    val pulseAlpha by infinite.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.95f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(750, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulseAlpha"
+    )
 
-        // Subtle transparent roof & body fill
-        val bodyBrush = Brush.verticalGradient(
-            colors = if (isDark) {
-                listOf(Color(0x2EFFFFFF), Color(0x1494A3B8), Color(0x24FFFFFF))
-            } else {
-                listOf(Color(0x280F172A), Color(0x12334155), Color(0x220F172A))
-            },
-            startY = top,
-            endY = bottom
-        )
-        val strokeColor = if (isDark) Color(0x99E2E8F0) else Color(0x991E293B)
-
-        // Outer sleek car body path
-        val bodyPath = Path().apply {
-            moveTo(cx, top)
-            cubicTo(right - carW * 0.08f, top, right, top + carH * 0.12f, right, top + carH * 0.24f)
-            lineTo(right, bottom - carH * 0.16f)
-            cubicTo(right, bottom - carH * 0.03f, right - carW * 0.12f, bottom, cx, bottom)
-            cubicTo(left + carW * 0.12f, bottom, left, bottom - carH * 0.03f, left, bottom - carH * 0.16f)
-            lineTo(left, top + carH * 0.24f)
-            cubicTo(left, top + carH * 0.12f, left + carW * 0.08f, top, cx, top)
-            close()
-        }
-        drawPath(path = bodyPath, brush = bodyBrush)
-        drawPath(path = bodyPath, color = strokeColor, style = Stroke(width = 3f))
-
-        // Transparent Panoramic Roof & Windshield
-        val roofW = carW * 0.66f
-        val roofLeft = cx - roofW / 2f
-        val roofTop = top + carH * 0.26f
-        val roofH = carH * 0.48f
-        drawRoundRect(
-            color = if (isDark) Color(0x2238BDF8) else Color(0x1A0EA5E9),
-            topLeft = Offset(roofLeft, roofTop),
-            size = Size(roofW, roofH),
-            cornerRadius = CornerRadius(24f, 24f)
-        )
-        drawRoundRect(
-            color = strokeColor.copy(alpha = 0.55f),
-            topLeft = Offset(roofLeft, roofTop),
-            size = Size(roofW, roofH),
-            cornerRadius = CornerRadius(24f, 24f),
-            style = Stroke(width = 2f)
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xFF0A0D13))
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.car_top_transparent),
+            contentDescription = "XYLORYN Top-Down Transparent View",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 48.dp, vertical = 6.dp)
         )
 
-        // Headlights glow at top if ON
-        if (status.headlightsOn || status.drlOn) {
-            val beamColor = Color(0x66E0F2FE)
-            drawRoundRect(
-                color = beamColor,
-                topLeft = Offset(left + carW * 0.1f, top - 12f),
-                size = Size(carW * 0.24f, 14f),
-                cornerRadius = CornerRadius(8f, 8f)
-            )
-            drawRoundRect(
-                color = beamColor,
-                topLeft = Offset(right - carW * 0.34f, top - 12f),
-                size = Size(carW * 0.24f, 14f),
-                cornerRadius = CornerRadius(8f, 8f)
-            )
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+
+            fun drawSideGauge(tire: TireStatus, isLeftSide: Boolean, isFront: Boolean) {
+                val activeColor = if (tire.punctured) Color(0xFFEF4444) else Color(0xFF22C55E)
+                val glowAlpha = if (tire.punctured) pulseAlpha else 0.45f
+                val barW = 14f
+                val barH = h * 0.19f
+                val barX = if (isLeftSide) w * 0.23f else w * 0.77f - barW
+                val barY = if (isFront) h * 0.21f else h * 0.63f
+
+                // Outer glow aura
+                drawRoundRect(
+                    color = activeColor.copy(alpha = glowAlpha * 0.55f),
+                    topLeft = Offset(barX - 5f, barY - 5f),
+                    size = Size(barW + 10f, barH + 10f),
+                    cornerRadius = CornerRadius(12f, 12f)
+                )
+                // Track
+                drawRoundRect(
+                    color = Color(0x44FFFFFF),
+                    topLeft = Offset(barX, barY),
+                    size = Size(barW, barH),
+                    cornerRadius = CornerRadius(7f, 7f)
+                )
+                // Filled level
+                val frac = (tire.fillPercent.coerceIn(8, 100)) / 100f
+                val fillH = barH * frac
+                drawRoundRect(
+                    color = activeColor,
+                    topLeft = Offset(barX, barY + (barH - fillH)),
+                    size = Size(barW, fillH),
+                    cornerRadius = CornerRadius(7f, 7f)
+                )
+            }
+
+            drawSideGauge(status.tireFL, isLeftSide = true, isFront = true)
+            drawSideGauge(status.tireFR, isLeftSide = false, isFront = true)
+            drawSideGauge(status.tireRL, isLeftSide = true, isFront = false)
+            drawSideGauge(status.tireRR, isLeftSide = false, isFront = false)
         }
-
-        // Taillights glow at bottom if ON
-        if (status.taillightsOn) {
-            drawRoundRect(
-                color = Color(0xAAEF4444),
-                topLeft = Offset(left + carW * 0.12f, bottom - 4f),
-                size = Size(carW * 0.76f, 7f),
-                cornerRadius = CornerRadius(6f, 6f)
-            )
-        }
-
-        // Draw 4 Tires + Side-Extending Glowing Bars
-        val tireW = 18f
-        val tireH = carH * 0.19f
-        val frontY = top + carH * 0.14f
-        val rearY = bottom - carH * 0.14f - tireH
-
-        fun drawTireWithSideGlow(tire: TireStatus, tireX: Float, tireY: Float, isLeftSide: Boolean) {
-            val activeColor = if (tire.punctured) Color(0xFFEF4444) else Color(0xFF22C55E)
-            val glowColor = if (tire.punctured) Color(0x55EF4444) else Color(0x4D22C55E)
-
-            // Wheel block
-            drawRoundRect(
-                color = activeColor.copy(alpha = 0.22f),
-                topLeft = Offset(tireX, tireY),
-                size = Size(tireW, tireH),
-                cornerRadius = CornerRadius(6f, 6f)
-            )
-            drawRoundRect(
-                color = activeColor,
-                topLeft = Offset(tireX, tireY),
-                size = Size(tireW, tireH),
-                cornerRadius = CornerRadius(6f, 6f),
-                style = Stroke(width = 2.6f)
-            )
-
-            // Side-extending glowing pressure bar
-            val barW = 12f
-            val barH = tireH * 1.08f
-            val barX = if (isLeftSide) tireX - barW - 10f else tireX + tireW + 10f
-            val barY = tireY - (barH - tireH) / 2f
-
-            // Outer glow
-            drawRoundRect(
-                color = glowColor,
-                topLeft = Offset(barX - 4f, barY - 4f),
-                size = Size(barW + 8f, barH + 8f),
-                cornerRadius = CornerRadius(10f, 10f)
-            )
-            // Track background
-            drawRoundRect(
-                color = if (isDark) Color(0x44FFFFFF) else Color(0x220F172A),
-                topLeft = Offset(barX, barY),
-                size = Size(barW, barH),
-                cornerRadius = CornerRadius(6f, 6f)
-            )
-            // Filled portion from bottom up according to fillPercent
-            val frac = (tire.fillPercent.coerceIn(5, 100)) / 100f
-            val fillH = barH * frac
-            drawRoundRect(
-                color = activeColor,
-                topLeft = Offset(barX, barY + (barH - fillH)),
-                size = Size(barW, fillH),
-                cornerRadius = CornerRadius(6f, 6f)
-            )
-        }
-
-        drawTireWithSideGlow(status.tireFL, left - tireW + 4f, frontY, isLeftSide = true)
-        drawTireWithSideGlow(status.tireFR, right - 4f, frontY, isLeftSide = false)
-        drawTireWithSideGlow(status.tireRL, left - tireW + 4f, rearY, isLeftSide = true)
-        drawTireWithSideGlow(status.tireRR, right - 4f, rearY, isLeftSide = false)
     }
 }
 

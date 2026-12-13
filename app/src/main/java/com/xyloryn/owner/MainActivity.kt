@@ -9,8 +9,19 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.layout.ContentScale
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -154,8 +165,22 @@ class MainActivity : FragmentActivity() {
                                     )
                                 }
                             ) { innerPadding ->
-                                Crossfade(
+                                val wallpaperRes = when (uiState.appWallpaperKey) {
+                                    "top_transparent" -> R.drawable.car_top_transparent
+                                    "front" -> R.drawable.car_front
+                                    "angle1" -> R.drawable.car_angle_45_1
+                                    "angle3" -> R.drawable.car_angle_45_3
+                                    "side" -> R.drawable.car_side_1
+                                    "rear" -> R.drawable.car_rear
+                                    else -> null
+                                }
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                AnimatedContent(
                                     targetState = uiState.activeTab,
+                                    transitionSpec = {
+                                        (fadeIn(tween(240)) + scaleIn(initialScale = 0.97f, animationSpec = tween(240)))
+                                            .togetherWith(fadeOut(tween(180)))
+                                    },
                                     label = "tabTransition"
                                 ) { tab ->
                                     when (tab) {
@@ -192,6 +217,15 @@ class MainActivity : FragmentActivity() {
                                             onToggleCheckEngineTest = viewModel::toggleCheckEngineTest,
                                             serviceRecords = uiState.serviceRecords,
                                             onAskAiMechanic = viewModel::askProactiveMechanic,
+                                            tripHistory = uiState.tripHistory,
+                                            wearItems = uiState.wearItems,
+                                            gloveboxDocs = uiState.gloveboxDocs,
+                                            speedLimitEnabled = uiState.speedLimitEnabled,
+                                            speedLimitKmh = uiState.speedLimitKmh,
+                                            geofenceEnabled = uiState.geofenceEnabled,
+                                            geofenceRadiusKm = uiState.geofenceRadiusKm,
+                                            onSetSpeedLimit = viewModel::setSpeedLimitConfig,
+                                            onSetGeofence = viewModel::setGeofenceConfig,
                                             contentPadding = innerPadding
                                         )
 
@@ -300,9 +334,53 @@ class MainActivity : FragmentActivity() {
                                             onSelectThemePalette = viewModel::setThemePalette,
                                             onSelectLanguage = viewModel::setLanguage,
                                             onToggleBiometric = viewModel::setBiometricEnabled,
+                                            linkedAuthProvider = uiState.linkedAuthProvider,
+                                            linkedAccountEmail = uiState.linkedAccountEmail,
+                                            vinNumber = uiState.vinNumber,
+                                            plateNumber = uiState.plateNumber,
+                                            editionBadge = uiState.editionBadge,
+                                            warrantyUntil = uiState.warrantyUntil,
+                                            serviceCenter = uiState.serviceCenter,
+                                            appWallpaperKey = uiState.appWallpaperKey,
+                                            remoteWallpapers = uiState.remoteWallpapers,
+                                            otaManifestUrl = uiState.otaManifestUrl,
+                                            otaResult = uiState.otaResult,
+                                            isCheckingOta = uiState.isCheckingOta,
+                                            securityAudit = uiState.securityAudit,
+                                            onLinkAuthAccount = viewModel::linkAuthAccount,
+                                            onUnlinkAuthAccount = viewModel::unlinkAuthAccount,
+                                            onSelectAppWallpaper = viewModel::selectAppWallpaper,
+                                            onSyncRemoteWallpapers = viewModel::syncAdminWallpapers,
+                                            onCheckExternalOta = viewModel::checkExternalOtaUpdate,
+                                            onRunSecurityAudit = viewModel::runSecurityShieldAudit,
                                             contentPadding = innerPadding
                                         )
                                     }
+                                }
+                                val remoteWp = if (uiState.appWallpaperKey.startsWith("remote_")) {
+                                    val targetId = uiState.appWallpaperKey.removePrefix("remote_")
+                                    uiState.remoteWallpapers.firstOrNull { it.id == targetId }
+                                } else null
+                                val remoteBmp = remember(remoteWp?.localPath) {
+                                    remoteWp?.let { runCatching { BitmapFactory.decodeFile(it.localPath) }.getOrNull() }
+                                }
+                                if (remoteBmp != null) {
+                                    Image(
+                                        bitmap = remoteBmp.asImageBitmap(),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        alpha = if (colors.isDark) 0.14f else 0.09f,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else if (wallpaperRes != null) {
+                                    Image(
+                                        painter = painterResource(id = wallpaperRes),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        alpha = if (colors.isDark) 0.14f else 0.09f,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
                                 }
                             }
                         }

@@ -25,7 +25,6 @@ class XylorynKnowledgeDb(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Preserve custom user entries across DB upgrades
         val customEntries = mutableListOf<Triple<String, String, String>>()
         runCatching {
             db.rawQuery(
@@ -55,42 +54,82 @@ class XylorynKnowledgeDb(context: Context) :
             Triple(
                 "1. هوية وفلسفة XYLORYN",
                 "Identity",
-                "العلامة التجارية: XYLORYN | السيارة: XYLORYN SUPER EDITION SP | تصنيف السيارة: Supercar (وليست Hypercar). الهوية والشعار: POWER | SILENCE | CONTROL (A NEW EXPRESSION OF CONTROLLED PERFORMANCE). الفلسفة: الجمع بين القوة والأداء العالي، الهدوء والتحكم، التكنولوجيا والهندسة المتقدمة، وتكامل الأنظمة الميكانيكية والإلكترونية — القوة الحقيقية تظهر في القدرة على التحكم فيها."
+                "العلامة التجارية: XYLORYN | السيارة: XYLORYN SUPER EDITION SP | التصنيف: Supercar. الشعار: POWER | SILENCE | CONTROL. الفلسفة: الجمع بين القوة والأداء العالي، الهدوء والتحكم، وتكامل الأنظمة الميكانيكية والإلكترونية."
             ),
             Triple(
-                "2. الهوية البصرية والتصميم الخارجي والداخلي",
+                "2. التصميم الخارجي والداخلي",
                 "Design",
-                "الألوان الرئيسية: Obsidian Black، Graphite، Titanium Silver، Blood Red. التصميم الخارجي: مقدمة هجومية، جسم منخفض رياضي، خطوط انسيابية، قنوات هواء جانبية، جناح خلفي متحرك (Rear Active Wing)، Diffuser خلفي، إضاءة خلفية حمراء مميزة، عجلات بشعار XYLORYN، Roof Turbo Duct، وIntercooler. التصميم الداخلي: قمرة موجهة للسائق، عدادات دائرية رقمية، شاشة مركزية، Ambient Lighting، زر تشغيل مستوحى من الطائرات، ومقاعد وأحزمة أمان بتصميم X-shaped."
+                "الألوان: Obsidian Black، Graphite، Titanium Silver، Blood Red. التصميم: مقدمة هجومية، Roof Turbo Duct، Rear Active Wing، إضاءة خلفية حمراء، عدادات رقمية، Ambient Lighting، ومقاعد X-shaped."
             ),
             Triple(
-                "3. المحرك ونظام الحركة والعادم",
+                "3. المحرك الـ 3-Rotor والتيربو",
                 "Powertrain",
-                "المحرك: تصور محرك Rotary مستوحى من Wankel ثلاثي الدوارات (Three-Rotor) مع Twin Turbo وتصميم مدمج يركز على توزيع الحرارة وسهولة الصيانة. ناقل الحركة: 6 سرعات رياضي يركز على الاستجابة والتحكم (نظام الدفع النهائي ما زال بحاجة إلى اعتماد هندسي). نظام العادم: 4 مراحل يوازن بين الصوت والأداء حسب فلسفة POWER SILENCE CONTROL."
+                "محرك Rotary مستوحى من Wankel ثلاثي الدوارات (Three-Rotor) مع Twin Turbo وناقل حركة 6 سرعات رياضي، ونظام عادم بـ 4 مراحل متوازن حسب فلسفة POWER SILENCE CONTROL."
             ),
             Triple(
-                "4. الأنظمة الميكانيكية والتبريد والحساسات",
+                "4. الحساسات والأنظمة الميكانيكية",
                 "Engineering",
-                "الأنظمة: نظام تبريد بالماء وإدارة سائل التبريد وفصل حراري للمحرك والتيربو، Front Generator، Rear Emergency Battery، Air & Adaptive Suspension، Rear Active Wing، Turbo & Intercooler، ونظام تشخيص الأعطال مع QR Code. الحساسات: تصور 64 حساساً لمراقبة حرارة المحرك، البطارية، الجهد، الأبواب، بيانات التشغيل، واكتشاف الأعطال."
+                "تضم 64 حساساً لمراقبة حرارة المحرك، البطارية 12V، الجهد، الأبواب، الإطارات (TPMS)، مع Front Generator، Rear Emergency Battery، وAir & Adaptive Suspension."
             ),
             Triple(
-                "5. أوضاع القيادة وأهداف الأداء التصورية",
+                "5. أوضاع القيادة والسرعات التصورية",
                 "Performance",
-                "أوضاع القيادة: Sport Mode، Track Mode، وGhost Mode (وضع هادئ بقدرة تصورية تقارب 100 HP وحد دوران مستوى 3). السرعات المستهدفة التصورية: Maximum 450 km/h | Track 400 km/h | Sport 320 km/h | Ghost 270 km/h. تنبيه هندسي: كل هذه الأرقام والمواصفات أهداف تصورية أولية وليست نتائج اختبارات أو سرعات معتمدة هندسياً للتصنيع."
+                "أوضاع القيادة: Sport (320 km/h) | Track (400 km/h) | Ghost (270 km/h بقدرة هادئة ~100 HP) | Maximum Target 450 km/h. أرقام تصورية أولية."
             ),
             Triple(
-                "6. الموقع الرسمي وتجربة المحرك 3D",
-                "Web",
-                "الموقع الرسمي: https://xyloryn.vercel.app/#home ونسخة المحرك: https://xyloryn-engines.vercel.app/#design (مبني بـ HTML, CSS, JavaScript, Tailwind CSS, Three.js). يضم أقسام Home, Vision, Design, Engineering, Technical, Technology, About, 3D Engine Experience وزر IGNITION لتجربة تشغيل المحرك بصرياً."
+                "6. ضغط الإطارات ونظام TPMS",
+                "Tires",
+                "الضغط المثالي للإطارات: الأمامي FL/FR 35 PSI (97%) والخلفي RL/RR 36 PSI (98%). في حالة ثقب أي إطار أو هبوط الضغط تحت 24 PSI يضيء المؤشر باللون الأحمر في تاب الإطارات ويرسل تنبيه فوري للموبايل."
             ),
             Triple(
-                "7. تطبيق المالك XYLORYN OWNER APP",
-                "App",
-                "مطور بـ Android Native (Kotlin, Jetpack Compose, Material 3, MVVM) مع واجهة Liquid Glass، 7 لغات (العربية RTL، الإنجليزية، الصينية، الفرنسية، الألمانية، البرتغالية، الإسبانية)، 6 ثيمات (Original, Red, Blue, Graphite, Silver, Emerald)، قفل بيومتري، مفتاح رقمي، رسائل Web-to-Phone عبر ntfy.sh، وويدجت الشاشة الرئيسية. بيانات السيارة في النسخة الحالية تجريبية (Demo Data)."
+                "7. البطاقة السوداء XYLORYN PAY (NFC & QR)",
+                "Pay",
+                "البطاقة السوداء الرسمية تدعم المسح السريع عبر QR Code حقيقي وتقنية NFC Tap-to-Pay في مراكز صيانة XYLORYN، وتمنح المالك خصم 7% على الصيانة وتجميع نقاط الولاء."
             ),
             Triple(
-                "8. تنبيه هندسي وأهداف التطوير المستقبلية",
-                "Roadmap",
-                "كل أرقام الأداء والمواصفات الميكانيكية تصورات أولية تحتاج حسابات هندسية ومحاكاة واختبارات قبل التصنيع. الأهداف المستقبلية: تحويل التصورات لأبحاث هندسية موثقة، دراسة تنفيذ المحرك والتبريد والطاقة، تطوير نظام السيارة الذكي، وربط التطبيق بسيارة فعلية مستقبلاً."
+                "8. درع الحماية والأمان (Security Shield)",
+                "Security",
+                "التطبيق مزود بدرع حماية داخلي يفحص سلامة التوقيع الرقمي (SHA-256)، يكشف كسر الحماية (Root)، يمنع أدوات التصحيح (Anti-Debug)، ويتكامل مع البصمة ووضع الفاليه (Valet Mode)."
+            ),
+            Triple(
+                "9. التحديثات الخارجية (OTA Updates)",
+                "Updates",
+                "تحديث v6.5.9 يدعم التحقق من التحديثات من خارج المتجر (External OTA) وتحميل ملف التحديث مباشرة مع عرض سجل المميزات الجديدة."
+            ),
+            Triple(
+                "10. ربط حساب Google و Apple",
+                "Account",
+                "يمكن ربط ملف المالك بحساب Google أو Apple لحفظ تفضيلات السيارة، المفتاح الرقمي، وملف الضمان (VIN: XYL-SP-2026-AE86-0001)."
+            ),
+            Triple(
+                "11. مراقبة القطع الاستهلاكية (Wear & Tear)",
+                "Maintenance",
+                "يراقب التطبيق العمر المتبقي لتيل الفرامل، زيت محرك الـ 3-Rotor والـ Apex Seals، بطارية 12V، والإطارات بالكيلومتر المتبقي قبل الصيانة."
+            ),
+            Triple(
+                "12. صندوق الوثائق الرقمي (Digital Glovebox)",
+                "Glovebox",
+                "يحفظ رخصة التسيير، وثيقة التأمين الشامل، وشهادة ضمان XYLORYN الممتدة حتى 2030 داخل قسم محمي بالبصمة."
+            ),
+            Triple(
+                "13. محدد السرعة ومنطقة الأمان (Speed & Geofence)",
+                "Safety",
+                "يتيح تحديد سقف سرعة (80–240 km/h) ونطاق جغرافي آمن (Geofence) مع تنبيه فوري عند تجاوز الحد أو استخدام مفتاح الضيف."
+            ),
+            Triple(
+                "14. خلفيات XYLORYN Wallpapers",
+                "Personalization",
+                "قسم مخصص في الإعدادات يضم تصميمات السيارة عالية الدقة لتعيينها كخلفية داخل التطبيق أو كخلفية شاشة الهاتف مباشرة."
+            ),
+            Triple(
+                "15. الأوامر الصوتية والمساعد الذكي",
+                "AI",
+                "يمكنك استخدام زر المايكروفون لإعطاء أوامر صوتية مثل: اقفل العربية، شغّل الإضاءة، شغل المحرك، أو افحص ضغط الكوتش."
+            ),
+            Triple(
+                "16. الربط الحي مع الموقع واللابتوب (XYL-8492)",
+                "Remote",
+                "ربط ثنائي الاتجاه عبر ntfy.sh: الموبايل يتحكم في الإضاءة والمحرك والزوايا، والموقع يرسل تنبيهات ثقب الإطارات لحظياً للموبايل."
             )
         )
         defaults.forEach { (title, category, content) ->
@@ -171,7 +210,7 @@ class XylorynKnowledgeDb(context: Context) :
 
     companion object {
         private const val DB_NAME = "xyloryn_knowledge.db"
-        private const val DB_VERSION = 2
+        private const val DB_VERSION = 3
         private const val TABLE_NAME = "knowledge_entries"
         private const val COL_ID = "id"
         private const val COL_TITLE = "title"

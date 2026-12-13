@@ -60,6 +60,46 @@ data class TireStatus(
     val punctured: Boolean = false
 )
 
+enum class LinkedAuthProvider(val label: String) {
+    NONE("Local"),
+    GOOGLE("Google"),
+    APPLE("Apple")
+}
+
+data class TripRecord(
+    val id: String,
+    val routeAr: String,
+    val routeEn: String,
+    val dateLabel: String,
+    val distanceKm: Double,
+    val durationMin: Int,
+    val maxSpeedKmh: Int,
+    val zeroToHundredSec: Double
+)
+
+data class WearItem(
+    val id: String,
+    val titleAr: String,
+    val titleEn: String,
+    val healthPercent: Int,
+    val remainingKm: Int
+)
+
+data class RemoteWallpaper(
+    val id: String,
+    val title: String,
+    val localPath: String,
+    val sourceUrl: String
+)
+
+data class GloveboxDoc(
+    val id: String,
+    val titleAr: String,
+    val titleEn: String,
+    val docNumber: String,
+    val expiryLabel: String
+)
+
 enum class NotificationSeverity {
     INFO,
     ADVISORY,

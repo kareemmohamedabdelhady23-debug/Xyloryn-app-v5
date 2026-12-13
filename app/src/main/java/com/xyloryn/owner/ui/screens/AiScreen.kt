@@ -1,18 +1,31 @@
 package com.xyloryn.owner.ui.screens
 
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -31,6 +44,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -51,10 +65,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xyloryn.owner.i18n.LocalStrings
@@ -83,6 +101,20 @@ fun AiScreen(
     var showDbDialog by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val isAr = language == AppLanguage.AR
+
+    val voiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+            if (!spoken.isNullOrEmpty() && !isThinking) {
+                onSendMessage(spoken)
+            }
+        }
+    }
 
     LaunchedEffect(messages.size, isThinking) {
         if (messages.isNotEmpty()) {
@@ -293,29 +325,36 @@ fun AiScreen(
                         horizontalArrangement = Arrangement.Start
                     ) {
                         LiquidGlassCard(
-                            modifier = Modifier.widthIn(max = 200.dp),
+                            modifier = Modifier.widthIn(max = 240.dp),
                             shape = RoundedCornerShape(20.dp, 20.dp, 20.dp, 4.dp),
-                            contentPadding = 12.dp
+                            contentPadding = 12.dp,
+                            highlightAccent = true
                         ) {
-                            Text(
-                                text = if (isAr) "جاري التفكير…" else "Thinking…",
-                                color = colors.textSecondary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                GlowingXThinkingMark(accent = colors.accent)
+                                Text(
+                                    text = if (isAr) "جاري التفكير…" else "Thinking…",
+                                    color = colors.textPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        // Input Bar
+        // Input Bar with Voice Command Mic + Send
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OutlinedTextField(
                 value = inputText,
@@ -351,6 +390,28 @@ fun AiScreen(
 
             IconButton(
                 onClick = {
+                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (isAr) "ar-EG" else "en-US")
+                        putExtra(RecognizerIntent.EXTRA_PROMPT, if (isAr) "قل أمرك لـ XYLORYN..." else "Speak your XYLORYN command...")
+                    }
+                    runCatching { voiceLauncher.launch(intent) }
+                },
+                colors = IconButtonDefaults.iconButtonColors(
+                    containerColor = colors.glassElevated,
+                    contentColor = colors.accent
+                ),
+                modifier = Modifier.size(46.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Mic,
+                    contentDescription = "Voice Command",
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            IconButton(
+                onClick = {
                     if (inputText.isNotBlank() && !isThinking) {
                         onSendMessage(inputText)
                         inputText = ""
@@ -360,7 +421,7 @@ fun AiScreen(
                     containerColor = colors.accent,
                     contentColor = Color.White
                 ),
-                modifier = Modifier.size(48.dp)
+                modifier = Modifier.size(46.dp)
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.Send,
@@ -368,6 +429,69 @@ fun AiScreen(
                     modifier = Modifier.size(20.dp)
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun GlowingXThinkingMark(accent: Color) {
+    val infinite = rememberInfiniteTransition(label = "xThink")
+    val pulse by infinite.animateFloat(
+        initialValue = 0.88f,
+        targetValue = 1.18f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(750, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "xPulse"
+    )
+    val glowAlpha by infinite.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.95f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(850, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "xGlow"
+    )
+
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .scale(pulse),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(accent.copy(alpha = glowAlpha * 0.55f), Color.Transparent),
+                    center = Offset(w / 2f, h / 2f),
+                    radius = w * 0.65f
+                ),
+                center = Offset(w / 2f, h / 2f),
+                radius = w * 0.65f
+            )
+            val pad = w * 0.24f
+            val strokeW = 5.5f
+            val xBrush = Brush.linearGradient(
+                colors = listOf(Color(0xFFF6D365), accent, Color.White.copy(alpha = glowAlpha))
+            )
+            drawLine(
+                brush = xBrush,
+                start = Offset(pad, pad),
+                end = Offset(w - pad, h - pad),
+                strokeWidth = strokeW,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                brush = xBrush,
+                start = Offset(w - pad, pad),
+                end = Offset(pad, h - pad),
+                strokeWidth = strokeW,
+                cap = StrokeCap.Round
+            )
         }
     }
 }

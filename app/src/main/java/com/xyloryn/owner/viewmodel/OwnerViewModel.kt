@@ -21,7 +21,15 @@ import com.xyloryn.owner.model.ServiceRecord
 import com.xyloryn.owner.model.ThemeAppearanceMode
 import com.xyloryn.owner.model.TirePosition
 import com.xyloryn.owner.model.TireStatus
+import com.xyloryn.owner.model.GloveboxDoc
+import com.xyloryn.owner.model.LinkedAuthProvider
+import com.xyloryn.owner.model.TripRecord
 import com.xyloryn.owner.model.VehicleStatusData
+import com.xyloryn.owner.model.WearItem
+import com.xyloryn.owner.security.SecurityAuditReport
+import com.xyloryn.owner.security.XylorynSecurityShield
+import com.xyloryn.owner.updates.OtaUpdateInfo
+import com.xyloryn.owner.updates.XylorynOtaUpdater
 import com.xyloryn.owner.notifications.XylorynMessageService
 import com.xyloryn.owner.notifications.XylorynMessageSync
 import com.xyloryn.owner.notifications.XylorynWebRemote
@@ -34,6 +42,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.xyloryn.owner.model.RemoteWallpaper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import org.json.JSONArray
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -117,7 +132,40 @@ data class OwnerUiState(
     val knowledgeEntries: List<KnowledgeEntry> = emptyList(),
     val appPasscode: String = "2026",
     val xylorynPayPoints: Int = 1250,
-    val engineWarmupSeconds: Int = 0
+    val engineWarmupSeconds: Int = 0,
+    val linkedAuthProvider: LinkedAuthProvider = LinkedAuthProvider.NONE,
+    val linkedAccountEmail: String = "",
+    val vinNumber: String = "XYL-SP-2026-AE86-0001",
+    val plateNumber: String = "XYL 659",
+    val editionBadge: String = "SUPER EDITION SP • #001/100",
+    val warrantyUntil: String = "Dec 2030",
+    val serviceCenter: String = "XYLORYN Cairo Flagship Hub",
+    val appWallpaperKey: String = "none",
+    val remoteWallpapers: List<RemoteWallpaper> = emptyList(),
+    val otaManifestUrl: String = XylorynOtaUpdater.DEFAULT_MANIFEST_URL,
+    val otaResult: OtaUpdateInfo? = null,
+    val isCheckingOta: Boolean = false,
+    val securityAudit: SecurityAuditReport? = null,
+    val speedLimitEnabled: Boolean = false,
+    val speedLimitKmh: Int = 140,
+    val geofenceEnabled: Boolean = true,
+    val geofenceRadiusKm: Int = 25,
+    val tripHistory: List<TripRecord> = listOf(
+        TripRecord("t1", "القاهرة الجديدة → السخنة", "New Cairo → Ain Sokhna", "Today • 14:20", 118.4, 54, 214, 2.7),
+        TripRecord("t2", "الشيخ زايد → محور روض الفرج", "Sheikh Zayed → Rod El Farag", "Yesterday • 21:10", 42.6, 38, 168, 2.9),
+        TripRecord("t3", "حلبة الاختبار الخاصة", "Private Track Session", "Dec 10 • 09:00", 28.0, 19, 312, 2.5)
+    ),
+    val wearItems: List<WearItem> = listOf(
+        WearItem("w1", "تيل الفرامل السيراميك (Carbon Ceramic)", "Carbon Ceramic Brake Pads", 91, 24500),
+        WearItem("w2", "زيت محرك 3-Rotor و Apex Seals", "3-Rotor Oil & Apex Seals", 84, 3570),
+        WearItem("w3", "بطارية الطوارئ و 12V", "12V & Rear Emergency Battery", 96, 42000),
+        WearItem("w4", "مجموعة الإطارات الرياضية", "Performance Tire Set", 93, 18200)
+    ),
+    val gloveboxDocs: List<GloveboxDoc> = listOf(
+        GloveboxDoc("d1", "رخصة تسيير السيارة", "Vehicle Registration", "EG-XYL-659-2026", "Valid thru 2028"),
+        GloveboxDoc("d2", "وثيقة التأمين الشامل", "Comprehensive Insurance", "INS-99402-XYL", "Valid thru Dec 2027"),
+        GloveboxDoc("d3", "شهادة ضمان المصنع الرسمية", "Factory Warranty Certificate", "WRN-SP-0001", "Active thru Dec 2030")
+    )
 )
 
 class OwnerViewModel(
@@ -147,6 +195,8 @@ class OwnerViewModel(
         syncWidgetState(_uiState.value.vehicleStatus, _uiState.value.sentryMode)
         drainPendingBgNotifications()
         drainPendingTireTelemetry()
+        runSecurityShieldAudit()
+        syncAdminWallpapers()
         startWebPollingIfEnabled()
         startTelemetryPollingIfEnabled()
         if (_uiState.value.webSyncEnabled || _uiState.value.webRemoteEnabled) XylorynMessageService.start(application)
@@ -200,6 +250,18 @@ class OwnerViewModel(
             geminiApiKey = geminiKey,
             appPasscode = appPass,
             xylorynPayPoints = payPts,
+            linkedAuthProvider = runCatching {
+                LinkedAuthProvider.valueOf(prefs.getString("linked_provider", "NONE") ?: "NONE")
+            }.getOrDefault(LinkedAuthProvider.NONE),
+            linkedAccountEmail = prefs.getString("linked_email", "") ?: "",
+            appWallpaperKey = prefs.getString("app_wallpaper_key", "none") ?: "none",
+            remoteWallpapers = loadSavedRemoteWallpapers(),
+            otaManifestUrl = prefs.getString("ota_manifest_url", XylorynOtaUpdater.DEFAULT_MANIFEST_URL)
+                ?: XylorynOtaUpdater.DEFAULT_MANIFEST_URL,
+            speedLimitEnabled = prefs.getBoolean("speed_limit_enabled", false),
+            speedLimitKmh = prefs.getInt("speed_limit_kmh", 140),
+            geofenceEnabled = prefs.getBoolean("geofence_enabled", true),
+            geofenceRadiusKm = prefs.getInt("geofence_radius_km", 25),
             knowledgeEntries = knowledgeDb.getAllEntries(),
             aiMessages = listOf(
                 AiMessage(
@@ -969,6 +1031,191 @@ class OwnerViewModel(
 
     fun simulateTirePuncture(position: TirePosition) {
         applyTireStatus(position, psi = 14, fillPercent = 38, punctured = true, notifySystem = true)
+    }
+
+
+    fun linkAuthAccount(provider: LinkedAuthProvider, name: String, email: String) {
+        val cleanName = name.trim().ifEmpty { _uiState.value.ownerName }
+        val cleanEmail = email.trim().ifEmpty { _uiState.value.ownerEmail }
+        prefs.edit()
+            .putString("linked_provider", provider.name)
+            .putString("linked_email", cleanEmail)
+            .putString("owner_name", cleanName)
+            .putString("owner_email", cleanEmail)
+            .apply()
+        _uiState.update {
+            it.copy(
+                linkedAuthProvider = provider,
+                linkedAccountEmail = cleanEmail,
+                ownerName = cleanName,
+                ownerEmail = cleanEmail
+            )
+        }
+        appendSecurityLog("Account Linked via ${provider.label}: $cleanEmail")
+    }
+
+    fun unlinkAuthAccount() {
+        prefs.edit()
+            .putString("linked_provider", LinkedAuthProvider.NONE.name)
+            .remove("linked_email")
+            .apply()
+        _uiState.update { it.copy(linkedAuthProvider = LinkedAuthProvider.NONE, linkedAccountEmail = "") }
+    }
+
+    fun selectAppWallpaper(key: String) {
+        prefs.edit().putString("app_wallpaper_key", key).apply()
+        _uiState.update { it.copy(appWallpaperKey = key) }
+    }
+
+    fun checkExternalOtaUpdate(manifestUrl: String) {
+        val clean = manifestUrl.trim().ifEmpty { XylorynOtaUpdater.DEFAULT_MANIFEST_URL }
+        prefs.edit().putString("ota_manifest_url", clean).apply()
+        _uiState.update { it.copy(otaManifestUrl = clean, isCheckingOta = true) }
+        viewModelScope.launch {
+            val res = XylorynOtaUpdater.checkForUpdate(clean)
+            _uiState.update {
+                it.copy(
+                    isCheckingOta = false,
+                    otaResult = res.getOrNull()
+                )
+            }
+        }
+    }
+
+    fun runSecurityShieldAudit() {
+        val report = XylorynSecurityShield.runAudit(getApplication(), nowTime())
+        _uiState.update { it.copy(securityAudit = report) }
+    }
+
+    fun setSpeedLimitConfig(enabled: Boolean, kmh: Int) {
+        val clamped = kmh.coerceIn(80, 260)
+        prefs.edit()
+            .putBoolean("speed_limit_enabled", enabled)
+            .putInt("speed_limit_kmh", clamped)
+            .apply()
+        _uiState.update { it.copy(speedLimitEnabled = enabled, speedLimitKmh = clamped) }
+        sendRemote("SPEED_LIMIT", on = enabled, temp = clamped)
+    }
+
+    fun setGeofenceConfig(enabled: Boolean, radiusKm: Int) {
+        val clamped = radiusKm.coerceIn(5, 100)
+        prefs.edit()
+            .putBoolean("geofence_enabled", enabled)
+            .putInt("geofence_radius_km", clamped)
+            .apply()
+        _uiState.update { it.copy(geofenceEnabled = enabled, geofenceRadiusKm = clamped) }
+    }
+
+
+    private fun loadSavedRemoteWallpapers(): List<RemoteWallpaper> {
+        val raw = prefs.getString("remote_wallpapers_json", "[]") ?: "[]"
+        val arr = runCatching { JSONArray(raw) }.getOrDefault(JSONArray())
+        val list = mutableListOf<RemoteWallpaper>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val localPath = o.optString("localPath")
+            if (localPath.isNotEmpty() && File(localPath).exists()) {
+                list.add(
+                    RemoteWallpaper(
+                        id = o.optString("id"),
+                        title = o.optString("title"),
+                        localPath = localPath,
+                        sourceUrl = o.optString("sourceUrl")
+                    )
+                )
+            }
+        }
+        return list
+    }
+
+    fun syncAdminWallpapers() {
+        viewModelScope.launch {
+            val code = XylorynWebRemote.normalizeCode(_uiState.value.remotePairingCode)
+            val newItems = withContext(Dispatchers.IO) {
+                val existing = loadSavedRemoteWallpapers().toMutableList()
+                val existingIds = existing.map { it.id }.toMutableSet()
+                val wpDir = File(getApplication<Application>().filesDir, "wallpapers").apply { mkdirs() }
+                runCatching {
+                    val url = URL("https://ntfy.sh/xyloryn-wallpapers-$code/json?poll=1&since=72h")
+                    val conn = (url.openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 6000
+                        readTimeout = 6000
+                    }
+                    if (conn.responseCode in 200..299) {
+                        val lines = conn.inputStream.bufferedReader().readLines()
+                        for (line in lines) {
+                            if (line.isBlank()) continue
+                            val env = runCatching { JSONObject(line) }.getOrNull() ?: continue
+                            if (env.optString("event") != "message") continue
+                            val id = env.optString("id")
+                            if (id.isEmpty() || id in existingIds) continue
+
+                            val msg = env.optString("message").trim()
+                            var wpTitle = env.optString("title", "Admin Wallpaper").ifBlank { "Admin Wallpaper" }
+                            var imgUrl = env.optJSONObject("attachment")?.optString("url")?.trim().orEmpty()
+                            if (imgUrl.isEmpty() && msg.startsWith("{")) {
+                                val obj = runCatching { JSONObject(msg) }.getOrNull()
+                                if (obj != null && obj.optString("eventType") == "WALLPAPER_ADD") {
+                                    wpTitle = obj.optString("title", wpTitle).ifBlank { wpTitle }
+                                    imgUrl = obj.optString("url", "").trim()
+                                }
+                            } else if (imgUrl.isEmpty() && msg.startsWith("http")) {
+                                imgUrl = msg.lines().first().trim()
+                            }
+
+                            if (imgUrl.startsWith("http")) {
+                                val targetFile = File(wpDir, "$id.jpg")
+                                val dlOk = runCatching {
+                                    val imgConn = (URL(imgUrl).openConnection() as HttpURLConnection).apply {
+                                        connectTimeout = 8000
+                                        readTimeout = 10000
+                                    }
+                                    if (imgConn.responseCode in 200..299) {
+                                        imgConn.inputStream.use { inp ->
+                                            targetFile.outputStream().use { out -> inp.copyTo(out) }
+                                        }
+                                        imgConn.disconnect()
+                                        targetFile.length() > 100
+                                    } else {
+                                        imgConn.disconnect()
+                                        false
+                                    }
+                                }.getOrDefault(false)
+
+                                if (dlOk) {
+                                    existingIds.add(id)
+                                    existing.add(
+                                        0,
+                                        RemoteWallpaper(
+                                            id = id,
+                                            title = wpTitle,
+                                            localPath = targetFile.absolutePath,
+                                            sourceUrl = imgUrl
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    conn.disconnect()
+                }
+                val savedArr = JSONArray()
+                existing.take(20).forEach { wp ->
+                    savedArr.put(
+                        JSONObject().apply {
+                            put("id", wp.id)
+                            put("title", wp.title)
+                            put("localPath", wp.localPath)
+                            put("sourceUrl", wp.sourceUrl)
+                        }
+                    )
+                }
+                prefs.edit().putString("remote_wallpapers_json", savedArr.toString()).apply()
+                existing.take(20)
+            }
+            _uiState.update { it.copy(remoteWallpapers = newItems) }
+        }
     }
 
     private fun nowTime(): String =

@@ -1,5 +1,26 @@
 package com.xyloryn.owner.ui.screens
 
+import android.app.WallpaperManager
+import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.asImageBitmap
+import com.xyloryn.owner.model.RemoteWallpaper
+import com.xyloryn.owner.R
+import com.xyloryn.owner.model.LinkedAuthProvider
+import com.xyloryn.owner.security.SecurityAuditReport
+import com.xyloryn.owner.updates.OtaUpdateInfo
+import com.xyloryn.owner.updates.XylorynOtaUpdater
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -104,11 +125,32 @@ fun SettingsScreen(
     onSelectThemePalette: (AppThemePalette) -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
     onToggleBiometric: (Boolean) -> Unit,
+    linkedAuthProvider: LinkedAuthProvider,
+    linkedAccountEmail: String,
+    vinNumber: String,
+    plateNumber: String,
+    editionBadge: String,
+    warrantyUntil: String,
+    serviceCenter: String,
+    appWallpaperKey: String,
+    remoteWallpapers: List<RemoteWallpaper>,
+    otaManifestUrl: String,
+    otaResult: OtaUpdateInfo?,
+    isCheckingOta: Boolean,
+    securityAudit: SecurityAuditReport?,
+    onLinkAuthAccount: (LinkedAuthProvider, String, String) -> Unit,
+    onUnlinkAuthAccount: () -> Unit,
+    onSelectAppWallpaper: (String) -> Unit,
+    onSyncRemoteWallpapers: () -> Unit,
+    onCheckExternalOta: (String) -> Unit,
+    onRunSecurityAudit: () -> Unit,
     contentPadding: PaddingValues
 ) {
     val s = LocalStrings.current
     val colors = LocalXylorynColors.current
     var showEditAccount by remember { mutableStateOf(false) }
+    var pendingAuthProvider by remember { mutableStateOf<LinkedAuthProvider?>(null) }
+    var otaUrlDraft by remember(otaManifestUrl) { mutableStateOf(otaManifestUrl) }
     var showEditChannel by remember { mutableStateOf(false) }
     var pairCodeDraft by remember(remotePairingCode) { mutableStateOf(remotePairingCode) }
     var pairCodeSaved by remember { mutableStateOf(false) }
@@ -241,11 +283,89 @@ fun SettingsScreen(
                         }
                     }
                 }
-                Text(
-                    text = s.accountLocalNote,
-                    color = colors.textSecondary,
-                    fontSize = 11.sp
-                )
+                // Realistic Owner Profile Metadata
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colors.glassSurface)
+                        .padding(10.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = editionBadge,
+                            color = colors.accent,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = if (isArSettings) "رقم الشاسيه: $vinNumber • اللوحة: $plateNumber"
+                            else "VIN: $vinNumber • Plate: $plateNumber",
+                            color = colors.textPrimary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = if (isArSettings) "الضمان: ساري حتى $warrantyUntil • المركز: $serviceCenter"
+                            else "Warranty: Active thru $warrantyUntil • Hub: $serviceCenter",
+                            color = colors.textSecondary,
+                            fontSize = 10.sp
+                        )
+                    }
+                }
+
+                // Google & Apple Account Linking
+                if (linkedAuthProvider != LinkedAuthProvider.NONE) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isArSettings) "مربوط بحساب ${linkedAuthProvider.label}: $linkedAccountEmail"
+                            else "Linked with ${linkedAuthProvider.label}: $linkedAccountEmail",
+                            color = Color(0xFF10B981),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        LiquidGlassPill(onClick = onUnlinkAuthAccount) {
+                            Text(if (isArSettings) "فصل" else "Unlink", color = colors.textSecondary, fontSize = 10.sp)
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = { pendingAuthProvider = LinkedAuthProvider.GOOGLE },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B)),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = if (isArSettings) "حساب Google" else "Google Sign-In",
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Button(
+                            onClick = { pendingAuthProvider = LinkedAuthProvider.APPLE },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0B0D12)),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = if (isArSettings) "حساب Apple" else "Apple Sign-In",
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -863,6 +983,372 @@ fun SettingsScreen(
             }
         }
 
+
+        // XYLORYN Wallpapers Gallery
+        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Wallpaper,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "XYLORYN Wallpapers",
+                            color = colors.textPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        LiquidGlassPill(onClick = onSyncRemoteWallpapers) {
+                            Text(
+                                text = if (isArSettings) "تحديث المسؤول" else "Sync Admin",
+                                color = colors.accent,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        if (appWallpaperKey != "none") {
+                            LiquidGlassPill(onClick = { onSelectAppWallpaper("none") }) {
+                                Text(
+                                    text = if (isArSettings) "افتراضي" else "Reset",
+                                    color = colors.textSecondary,
+                                    fontSize = 10.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                val wallpapers = listOf(
+                    Triple("top_transparent", if (isArSettings) "سقف شفاف" else "Transparent Top", R.drawable.car_top_transparent),
+                    Triple("front", if (isArSettings) "الواجهة الأمامية" else "Front Hyper", R.drawable.car_front),
+                    Triple("angle1", if (isArSettings) "زاوية ٤٥°" else "Studio 45°", R.drawable.car_angle_45_1),
+                    Triple("angle3", if (isArSettings) "سباق ليلي" else "Night Track", R.drawable.car_angle_45_3),
+                    Triple("side", if (isArSettings) "الجانب الانسيابي" else "Aero Side", R.drawable.car_side_1),
+                    Triple("rear", if (isArSettings) "الخلفية الحمراء" else "Rear Wing", R.drawable.car_rear)
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    wallpapers.forEach { (key, title, resId) ->
+                        val selected = appWallpaperKey == key
+                        Column(
+                            modifier = Modifier
+                                .width(136.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(colors.glassSurface)
+                                .border(
+                                    width = if (selected) 1.5.dp else 1.dp,
+                                    color = if (selected) colors.accent else colors.glassBorder,
+                                    shape = RoundedCornerShape(16.dp)
+                                )
+                                .padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = resId),
+                                contentDescription = title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(86.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                            )
+                            Text(
+                                text = title,
+                                color = colors.textPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            LiquidGlassPill(
+                                selected = selected,
+                                onClick = { onSelectAppWallpaper(key) }
+                            ) {
+                                Text(
+                                    text = if (selected) (if (isArSettings) "مفعّلة ✓" else "Active ✓")
+                                    else (if (isArSettings) "خلفية التطبيق" else "App BG"),
+                                    color = if (selected) colors.accent else colors.textPrimary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            LiquidGlassPill(
+                                onClick = {
+                                    val ok = runCatching {
+                                        WallpaperManager.getInstance(context).setResource(resId)
+                                        true
+                                    }.getOrDefault(false)
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) (if (isArSettings) "تم تعيين خلفية الموبايل ✓" else "Phone wallpaper set ✓")
+                                        else (if (isArSettings) "تعذر تعيين الخلفية" else "Could not set wallpaper"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            ) {
+                                Text(
+                                    text = if (isArSettings) "خلفية الموبايل" else "Set Phone",
+                                    color = colors.accent,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+
+                    remoteWallpapers.forEach { wp ->
+                        val bmp = remember(wp.localPath) {
+                            runCatching { BitmapFactory.decodeFile(wp.localPath) }.getOrNull()
+                        }
+                        if (bmp != null) {
+                            val rKey = "remote_${wp.id}"
+                            val selected = appWallpaperKey == rKey
+                            Column(
+                                modifier = Modifier
+                                    .width(136.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(colors.glassSurface)
+                                    .border(
+                                        width = if (selected) 1.5.dp else 1.dp,
+                                        color = if (selected) colors.accent else colors.glassBorder,
+                                        shape = RoundedCornerShape(16.dp)
+                                    )
+                                    .padding(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Image(
+                                    bitmap = bmp.asImageBitmap(),
+                                    contentDescription = wp.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(86.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                )
+                                Text(
+                                    text = wp.title,
+                                    color = colors.textPrimary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                                LiquidGlassPill(
+                                    selected = selected,
+                                    onClick = { onSelectAppWallpaper(rKey) }
+                                ) {
+                                    Text(
+                                        text = if (selected) (if (isArSettings) "مفعّلة ✓" else "Active ✓")
+                                        else (if (isArSettings) "خلفية التطبيق" else "App BG"),
+                                        color = if (selected) colors.accent else colors.textPrimary,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                LiquidGlassPill(
+                                    onClick = {
+                                        val ok = runCatching {
+                                            WallpaperManager.getInstance(context).setBitmap(bmp)
+                                            true
+                                        }.getOrDefault(false)
+                                        Toast.makeText(
+                                            context,
+                                            if (ok) (if (isArSettings) "تم تعيين خلفية الموبايل ✓" else "Phone wallpaper set ✓")
+                                            else (if (isArSettings) "تعذر تعيين الخلفية" else "Could not set wallpaper"),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                ) {
+                                    Text(
+                                        text = if (isArSettings) "خلفية الموبايل" else "Set Phone",
+                                        color = colors.accent,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // External OTA Update Checker (v6.5.9)
+        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.CloudDownload,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isArSettings) "التحديث الخارجي (External OTA)" else "External OTA Updater",
+                            color = colors.textPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    LiquidGlassPill {
+                        Text(
+                            text = "v${XylorynOtaUpdater.CURRENT_VERSION}",
+                            color = colors.accent,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = otaUrlDraft,
+                    onValueChange = { otaUrlDraft = it },
+                    label = { Text(if (isArSettings) "رابط ملف التحديث (Manifest URL)" else "OTA Manifest URL", fontSize = 11.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Button(
+                    onClick = { onCheckExternalOta(otaUrlDraft) },
+                    enabled = !isCheckingOta,
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = if (isCheckingOta) {
+                            if (isArSettings) "جاري فحص التحديثات..." else "Checking for updates..."
+                        } else {
+                            if (isArSettings) "فحص التحديثات من خارج التطبيق" else "Check External Updates"
+                        },
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                otaResult?.let { info ->
+                    Text(
+                        text = if (isArSettings) info.notesAr else info.notesEn,
+                        color = if (info.hasUpdate) Color(0xFF10B981) else colors.textSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    if (info.hasUpdate && info.downloadUrl.isNotBlank()) {
+                        Button(
+                            onClick = {
+                                val started = XylorynOtaUpdater.downloadApkExternal(context, info.downloadUrl, info.latestVersion)
+                                Toast.makeText(
+                                    context,
+                                    if (started) (if (isArSettings) "بدأ تحميل التحديث..." else "Downloading update...")
+                                    else (if (isArSettings) "تعذر بدء التحميل" else "Download failed"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = if (isArSettings) "تحميل وتثبيت v${info.latestVersion}" else "Download v${info.latestVersion} APK",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Security Shield (Anti-Malware & App Integrity)
+        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Security,
+                            contentDescription = null,
+                            tint = Color(0xFF10B981),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isArSettings) "درع الحماية ومكافحة الفيروسات" else "XYLORYN Security Shield",
+                            color = colors.textPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    LiquidGlassPill(onClick = onRunSecurityAudit) {
+                        Text(
+                            text = if (isArSettings) "فحص الآن" else "Scan Now",
+                            color = colors.accent,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                securityAudit?.let { audit ->
+                    Text(
+                        text = if (isArSettings) "مستوى الحماية: ${audit.scorePercent}% • آخر فحص: ${audit.scannedAt}"
+                        else "Protection Score: ${audit.scorePercent}% • Last Scan: ${audit.scannedAt}",
+                        color = if (audit.scorePercent >= 80) Color(0xFF10B981) else Color(0xFFF59E0B),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    audit.checks.forEach { chk ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (chk.passed) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
+                                contentDescription = null,
+                                tint = if (chk.passed) Color(0xFF10B981) else Color(0xFFEF4444),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (isArSettings) chk.titleAr else chk.titleEn,
+                                    color = colors.textPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = if (isArSettings) chk.detailAr else chk.detailEn,
+                                    color = colors.textSecondary,
+                                    fontSize = 10.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Company Identity Card (Separate from Vehicle Identity)
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -1015,4 +1501,65 @@ fun SettingsScreen(
             }
         )
     }
+    pendingAuthProvider?.let { provider ->
+        var authName by remember(ownerName) { mutableStateOf(ownerName) }
+        var authEmail by remember(ownerEmail) {
+            mutableStateOf(
+                if (provider == LinkedAuthProvider.GOOGLE) "kareem.xyloryn@gmail.com"
+                else "kareem.xyloryn@privaterelay.appleid.com"
+            )
+        }
+        AlertDialog(
+            onDismissRequest = { pendingAuthProvider = null },
+            containerColor = colors.glassElevated,
+            title = {
+                Text(
+                    text = if (isArSettings) "ربط حساب ${provider.label}" else "Link ${provider.label} Account",
+                    color = colors.textPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = if (isArSettings) "أدخل بيانات حساب ${provider.label} لحفظ ملف السيارة والمفتاح الرقمي:"
+                        else "Confirm your ${provider.label} account details to sync your XYLORYN profile:",
+                        color = colors.textSecondary,
+                        fontSize = 12.sp
+                    )
+                    OutlinedTextField(
+                        value = authName,
+                        onValueChange = { authName = it },
+                        label = { Text(s.accountNameLabel) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = authEmail,
+                        onValueChange = { authEmail = it },
+                        label = { Text(s.accountEmailLabel) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onLinkAuthAccount(provider, authName, authEmail)
+                        pendingAuthProvider = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
+                ) {
+                    Text(if (isArSettings) "ربط الحساب" else "Link Account", color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingAuthProvider = null }) {
+                    Text(s.closeLabel, color = colors.textSecondary)
+                }
+            }
+        )
+    }
+
 }
