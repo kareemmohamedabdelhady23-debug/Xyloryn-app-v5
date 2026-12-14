@@ -233,7 +233,7 @@ fun ControlsScreen(
                     }
                 }
 
-                // Climate Pre-Conditioning & Engine
+                // Climate Pre-Conditioning & Engine (Unified with Security)
                 LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
@@ -605,11 +605,7 @@ fun ControlsScreen(
                             checked = status.ambientOn,
                             onCheckedChange = onSetAmbient
                         )
-                    }
-                }
-
-                LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        HorizontalDivider(color = colors.subtleDivider)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,

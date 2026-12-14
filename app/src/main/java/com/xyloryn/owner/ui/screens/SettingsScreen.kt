@@ -61,6 +61,7 @@ import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
@@ -384,12 +385,10 @@ fun SettingsScreen(
                         }
                     }
                 }
-            }
-        }
+                HorizontalDivider(color = colors.subtleDivider)
 
-        // Digital Owner Pass (Demo VIN + Copy)
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Digital Owner Pass (VIN + Copy + PAY)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Rounded.Badge,
@@ -472,6 +471,7 @@ fun SettingsScreen(
                             )
                         }
                     }
+                }
                 }
             }
         }
@@ -851,12 +851,10 @@ fun SettingsScreen(
                         }
                     }
                 }
-            }
-        }
+                HorizontalDivider(color = colors.subtleDivider)
 
-        // Dedicated Themes Section (6 Color Themes)
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth(), highlightAccent = true) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Dedicated Themes Section (6 Color Themes)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Rounded.Palette,
@@ -922,12 +920,12 @@ fun SettingsScreen(
                         }
                     }
                 }
-            }
-        }
+                }
 
-        // Instant 7-Language Switcher (with RTL for Arabic)
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                HorizontalDivider(color = colors.subtleDivider)
+
+                // Instant 7-Language Switcher (with RTL for Arabic)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Rounded.Language,
@@ -962,9 +960,19 @@ fun SettingsScreen(
                             )
                         }
                     }
+                    }
                 }
             }
         }
+
+        // XYLORYN Wallpapers Gallery (inside Display, Themes & Wallpapers section)
+        SettingsWallpapersSection(
+            isAr = isArSettings,
+            appWallpaperKey = appWallpaperKey,
+            remoteWallpapers = remoteWallpapers,
+            onSelectAppWallpaper = onSelectAppWallpaper,
+            onSyncRemoteWallpapers = onSyncRemoteWallpapers
+        )
 
         OneUiSectionHeader(
             title = if (isArSettings) "الأمان والخصوصية والتحديثات" else "Security, Privacy & Updates",
@@ -1080,12 +1088,13 @@ fun SettingsScreen(
             subtitle = if (isArSettings) "الهوية الرسمية والمعلومات التقنية" else "Brand identity & technical specifications"
         )
 
-        // Company Identity Card (Separate from Vehicle Identity)
+        // Company Identity + Technical Notice (Unified One UI Card)
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                 XylorynCompanyLogo(
                     modifier = Modifier.size(56.dp),
                     contentDescription = s.brandName
@@ -1112,12 +1121,12 @@ fun SettingsScreen(
                         lineHeight = 17.sp
                     )
                 }
-            }
-        }
+                }
 
-        // Technical & Hardware Notice
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                HorizontalDivider(color = colors.subtleDivider)
+
+                // Technical & Hardware Notice
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Rounded.Info,
@@ -1139,6 +1148,7 @@ fun SettingsScreen(
                     fontSize = 12.sp,
                     lineHeight = 17.sp
                 )
+                }
             }
         }
     }
