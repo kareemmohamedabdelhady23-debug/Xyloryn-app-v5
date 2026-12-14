@@ -8,6 +8,11 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.SideEffect
+import androidx.activity.SystemBarStyle
+import android.app.Activity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -81,7 +86,10 @@ import com.xyloryn.owner.viewmodel.OwnerViewModel
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        )
         val initialShortcut = intent?.getStringExtra("shortcut_action")
         setContent {
             val viewModel: OwnerViewModel = viewModel()
@@ -105,6 +113,20 @@ class MainActivity : FragmentActivity() {
                     LocalLayoutDirection provides layoutDirection
                 ) {
                     val colors = LocalXylorynColors.current
+                    val view = LocalView.current
+                    if (!view.isInEditMode) {
+                        val isDarkTheme = colors.isDark
+                        SideEffect {
+                            val window = (view.context as? Activity)?.window
+                            if (window != null) {
+                                WindowCompat.setDecorFitsSystemWindows(window, false)
+                                WindowCompat.getInsetsController(window, view).apply {
+                                    isAppearanceLightStatusBars = !isDarkTheme
+                                    isAppearanceLightNavigationBars = !isDarkTheme
+                                }
+                            }
+                        }
+                    }
 
                     when {
                         uiState.showSplash -> {
@@ -300,10 +322,10 @@ class MainActivity : FragmentActivity() {
                                 }
                             ) { innerPadding ->
                                 val wallpaperRes = when (uiState.appWallpaperKey) {
-                                    "wp_alpine_golden" -> R.drawable.wp_alpine_golden
-                                    "wp_coastal_sunset" -> R.drawable.wp_coastal_sunset
-                                    "wp_forest_mist" -> R.drawable.wp_forest_mist
-                                    "wp_desert_stars" -> R.drawable.wp_desert_stars
+                                    "wp_xyloryn_mountain" -> R.drawable.wp_xyloryn_mountain
+                                    "wp_xyloryn_coastal" -> R.drawable.wp_xyloryn_coastal
+                                    "wp_xyloryn_forest" -> R.drawable.wp_xyloryn_forest
+                                    "wp_xyloryn_valley" -> R.drawable.wp_xyloryn_valley
                                     "top_transparent" -> R.drawable.car_top_transparent
                                     "front" -> R.drawable.car_front
                                     "angle1" -> R.drawable.car_angle_45_1
@@ -358,7 +380,6 @@ class MainActivity : FragmentActivity() {
                                             onToggleCheckEngineTest = viewModel::toggleCheckEngineTest,
                                             serviceRecords = uiState.serviceRecords,
                                             onAskAiMechanic = viewModel::askProactiveMechanic,
-                                            tripHistory = uiState.tripHistory,
                                             wearItems = uiState.wearItems,
                                             gloveboxDocs = uiState.gloveboxDocs,
                                             speedLimitEnabled = uiState.speedLimitEnabled,

@@ -48,7 +48,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.xyloryn.owner.model.GloveboxDoc
-import com.xyloryn.owner.model.TripRecord
 import com.xyloryn.owner.model.WearItem
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -62,6 +61,7 @@ import com.xyloryn.owner.i18n.LocalStrings
 import com.xyloryn.owner.i18n.formatLocalizedNumber
 import com.xyloryn.owner.domain.model.ScheduledTripPlan
 import com.xyloryn.owner.domain.model.TripRoutePreset
+import com.xyloryn.owner.features.vehicle.ui.components.CruiseControlCard
 import com.xyloryn.owner.features.vehicle.ui.components.TripPlannerMapCard
 import com.xyloryn.owner.model.AppLanguage
 import com.xyloryn.owner.model.ServiceRecord
@@ -79,7 +79,6 @@ fun VehicleScreen(
     onToggleCheckEngineTest: () -> Unit,
     serviceRecords: List<ServiceRecord>,
     onAskAiMechanic: () -> Unit,
-    tripHistory: List<TripRecord>,
     wearItems: List<WearItem>,
     gloveboxDocs: List<GloveboxDoc>,
     speedLimitEnabled: Boolean,
@@ -539,125 +538,16 @@ fun VehicleScreen(
             }
         }
 
-        // Trip & Performance Log
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Route,
-                        contentDescription = null,
-                        tint = colors.accent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (isAr) "سجل الرحلات وأفضل تسارع (0–100)" else "Trip & 0–100 Performance Log",
-                        color = colors.textPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                tripHistory.forEachIndexed { idx, trip ->
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = if (isAr) trip.routeAr else trip.routeEn,
-                                color = colors.textPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = "0–100: ${trip.zeroToHundredSec}s",
-                                color = colors.accent,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        }
-                        Text(
-                            text = "${trip.dateLabel} • ${trip.distanceKm} km • ${trip.durationMin} min • Max ${trip.maxSpeedKmh} km/h",
-                            color = colors.textSecondary,
-                            fontSize = 10.sp
-                        )
-                    }
-                    if (idx < tripHistory.lastIndex) HorizontalDivider(color = colors.subtleDivider)
-                }
-            }
-        }
-
-        // Speed Limit & Geofence
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Speed,
-                        contentDescription = null,
-                        tint = colors.accent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (isAr) "سقف السرعة ومنطقة الأمان (Geofence)" else "Speed Limit & Geofence",
-                        color = colors.textPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (isAr) "تحديد السرعة القصوى ($speedLimitKmh كم/س)" else "Speed Cap ($speedLimitKmh km/h)",
-                        color = colors.textPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Switch(
-                        checked = speedLimitEnabled,
-                        onCheckedChange = { onSetSpeedLimit(it, speedLimitKmh) },
-                        colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = Color.White)
-                    )
-                }
-                Slider(
-                    value = speedLimitKmh.toFloat(),
-                    onValueChange = { onSetSpeedLimit(speedLimitEnabled, it.toInt()) },
-                    valueRange = 80f..260f,
-                    colors = SliderDefaults.colors(thumbColor = colors.accent, activeTrackColor = colors.accent)
-                )
-                HorizontalDivider(color = colors.subtleDivider)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.GpsFixed,
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (isAr) "نطاق الأمان الجغرافي ($geofenceRadiusKm كم)" else "Geofence Radius ($geofenceRadiusKm km)",
-                            color = colors.textPrimary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    Switch(
-                        checked = geofenceEnabled,
-                        onCheckedChange = { onSetGeofence(it, geofenceRadiusKm) },
-                        colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = Color.White)
-                    )
-                }
-            }
-        }
+        // Redesigned Cruise Control & Geofence
+        CruiseControlCard(
+            language = language,
+            speedLimitEnabled = speedLimitEnabled,
+            speedLimitKmh = speedLimitKmh,
+            geofenceEnabled = geofenceEnabled,
+            geofenceRadiusKm = geofenceRadiusKm,
+            onSetSpeedLimit = onSetSpeedLimit,
+            onSetGeofence = onSetGeofence
+        )
 
         // Digital Glovebox
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {

@@ -102,12 +102,6 @@ import com.xyloryn.owner.ui.theme.LiquidGlassCard
 import com.xyloryn.owner.ui.theme.LiquidGlassPill
 import com.xyloryn.owner.ui.theme.LocalXylorynColors
 
-private enum class ControlsSubTab {
-    GENERAL,
-    LIGHTING,
-    TIRES
-}
-
 @Composable
 fun ControlsScreen(
     status: VehicleStatusData,
@@ -148,7 +142,6 @@ fun ControlsScreen(
     val s = LocalStrings.current
     val colors = LocalXylorynColors.current
     val isAr = language == AppLanguage.AR
-    var activeSubTab by remember { mutableStateOf(ControlsSubTab.GENERAL) }
     var selectedNotif by remember { mutableStateOf<OwnerNotification?>(null) }
     val uriHandler = LocalUriHandler.current
     val clipboard = LocalClipboardManager.current
@@ -194,16 +187,13 @@ fun ControlsScreen(
             }
         }
 
-        // Vertical Stacked Tabs (عمودي تحت بعض)
-        VerticalSectionTab(
+        ControlsSectionHeader(
             title = if (isAr) "١. التحكم والأمان والمناخ" else "1. Controls, Security & Climate",
             subtitle = if (isAr) "الأبواب، المحرك، التكييف، الإشعارات، الفاليه" else "Doors, Engine, Climate, Alerts, Valet",
-            expanded = activeSubTab == ControlsSubTab.GENERAL,
             badgeText = if (status.doorsLocked) (if (isAr) "مقفول" else "LOCKED") else (if (isAr) "مفتوح" else "OPEN"),
-            badgeColor = colors.accent,
-            onClick = { activeSubTab = ControlsSubTab.GENERAL }
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            badgeColor = colors.accent
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // Security Controls
                 LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -565,18 +555,15 @@ fun ControlsScreen(
                         }
                     }
                 }
-            }
         }
 
-        VerticalSectionTab(
+        ControlsSectionHeader(
             title = if (isAr) "٢. أنظمة الإضاءة والزوايا" else "2. Lighting & Cockpit Angles",
             subtitle = if (isAr) "المصابيح الأمامية، DRL، الخلفية، والإنذار" else "Headlights, DRL, Taillights, Alarm",
-            expanded = activeSubTab == ControlsSubTab.LIGHTING,
             badgeText = if (status.headlightsOn || status.taillightsOn) "ON" else "OFF",
-            badgeColor = if (status.headlightsOn || status.taillightsOn) Color(0xFF10B981) else colors.textSecondary,
-            onClick = { activeSubTab = ControlsSubTab.LIGHTING }
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            badgeColor = if (status.headlightsOn || status.taillightsOn) Color(0xFF10B981) else colors.textSecondary
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 LiquidGlassCard(modifier = Modifier.fillMaxWidth(), highlightAccent = true) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -708,25 +695,21 @@ fun ControlsScreen(
                         }
                     }
                 }
-            }
         }
 
-        VerticalSectionTab(
+        ControlsSectionHeader(
             title = if (isAr) "٣. الإطارات وضغط الكوتش (Tires TPMS)" else "3. Tires & TPMS Roof View",
             subtitle = if (isAr) "منظور السقف الشفاف ومؤشر الامتلاء الفوري" else "Transparent overhead chassis & live PSI bars",
-            expanded = activeSubTab == ControlsSubTab.TIRES,
             badgeText = if (anyTirePunctured) (if (isAr) "ثقب!" else "FLAT!") else "4/4 OK",
-            badgeColor = if (anyTirePunctured) Color(0xFFEF4444) else Color(0xFF10B981),
-            onClick = { activeSubTab = ControlsSubTab.TIRES }
-        ) {
-            ControlTiresSection(
-                status = status,
-                isAr = isAr,
-                anyTirePunctured = anyTirePunctured,
-                onReinflateTire = onReinflateTire,
-                onSimulateTirePuncture = onSimulateTirePuncture
-            )
-        }
+            badgeColor = if (anyTirePunctured) Color(0xFFEF4444) else Color(0xFF10B981)
+        )
+        ControlTiresSection(
+            status = status,
+            isAr = isAr,
+            anyTirePunctured = anyTirePunctured,
+            onReinflateTire = onReinflateTire,
+            onSimulateTirePuncture = onSimulateTirePuncture
+        )
 
         selectedNotif?.let { notif ->
             val fullMsg = notif.customMessage ?: when (notif.messageKey) {
@@ -869,74 +852,45 @@ fun ControlsScreen(
 }
 
 @Composable
-private fun VerticalSectionTab(
+private fun ControlsSectionHeader(
     title: String,
     subtitle: String,
-    expanded: Boolean,
     badgeText: String,
-    badgeColor: Color,
-    onClick: () -> Unit,
-    content: @Composable () -> Unit
+    badgeColor: Color
 ) {
     val colors = LocalXylorynColors.current
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        LiquidGlassCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick),
-            contentPadding = 14.dp,
-            highlightAccent = expanded
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = title,
-                        color = if (expanded) colors.accent else colors.textPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = subtitle,
-                        color = colors.textSecondary,
-                        fontSize = 11.sp
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(badgeColor.copy(alpha = 0.16f))
-                            .padding(horizontal = 9.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = badgeText,
-                            color = badgeColor,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Icon(
-                        imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                        contentDescription = null,
-                        tint = colors.textSecondary
-                    )
-                }
-            }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp, start = 4.dp, end = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                color = colors.accent,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = subtitle,
+                color = colors.textSecondary,
+                fontSize = 11.sp
+            )
         }
-
-        AnimatedVisibility(
-            visible = expanded,
-            enter = expandVertically(tween(260, easing = FastOutSlowInEasing)) + fadeIn(tween(220)),
-            exit = shrinkVertically(tween(200)) + fadeOut(tween(180))
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(badgeColor.copy(alpha = 0.16f))
+                .padding(horizontal = 9.dp, vertical = 4.dp)
         ) {
-            content()
+            Text(
+                text = badgeText,
+                color = badgeColor,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }

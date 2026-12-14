@@ -14,6 +14,9 @@ android {
         targetSdk = 35
         versionCode = 661
         versionName = "6.6.1"
+        manifestPlaceholders["MAPS_API_KEY"] = System.getenv("MAPS_API_KEY")
+            ?: project.findProperty("MAPS_API_KEY")?.toString()
+            ?: ""
 
         vectorDrawables {
             useSupportLibrary = true
@@ -60,5 +63,7 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
+    implementation("com.google.android.gms:play-services-maps:19.0.0")
+    implementation("com.google.maps.android:maps-compose:6.2.1")
     debugImplementation(libs.androidx.ui.tooling)
 }

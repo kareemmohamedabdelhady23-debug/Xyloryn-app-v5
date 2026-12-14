@@ -216,11 +216,23 @@ fun SettingsScreen(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(
-            text = s.settingsTitle,
-            color = colors.textPrimary,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold
+        Column(modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)) {
+            Text(
+                text = s.settingsTitle,
+                color = colors.textPrimary,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                text = if (isArSettings) "إعدادات المالك والنظام" else "Owner & System Preferences",
+                color = colors.textSecondary,
+                fontSize = 12.sp
+            )
+        }
+
+        OneUiSectionHeader(
+            title = if (isArSettings) "الحساب وهوية المركبة" else "Account & Vehicle Identity",
+            subtitle = if (isArSettings) "ملف المالك، الربط السحابي، والبطاقة الرقمية" else "Owner profile, linked accounts & digital pass"
         )
 
         // Owner Account Card (Local Profile)
@@ -463,6 +475,11 @@ fun SettingsScreen(
                 }
             }
         }
+
+        OneUiSectionHeader(
+            title = if (isArSettings) "الاتصال والذكاء الاصطناعي" else "Connectivity & AI Bridge",
+            subtitle = if (isArSettings) "مزامنة الموبايل والكمبيوتر ومساعد Gemini" else "Web sync, cockpit pairing & Gemini AI"
+        )
 
         // Protected Settings: Web-to-Phone & Gemini API (Biometric / App Password Gate)
         if (!sensitiveUnlocked) {
@@ -796,6 +813,11 @@ fun SettingsScreen(
             )
         }
 
+        OneUiSectionHeader(
+            title = if (isArSettings) "المظهر والخلفيات واللغة" else "Display, Themes & Wallpapers",
+            subtitle = if (isArSettings) "الوضع الليلي، الألوان، اللغات السبع، وخلفيات XYLORYN" else "Appearance, 6 palettes, 7 languages & wallpapers"
+        )
+
         // Appearance Mode (Light / Dark / System)
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -944,6 +966,11 @@ fun SettingsScreen(
             }
         }
 
+        OneUiSectionHeader(
+            title = if (isArSettings) "الأمان والخصوصية والتحديثات" else "Security, Privacy & Updates",
+            subtitle = if (isArSettings) "البصمة، كلمة المرور، التحديثات، ودرع الحماية" else "Biometric lock, passcode, OTA & security shield"
+        )
+
         // Security: Biometric Launch Lock
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1046,6 +1073,11 @@ fun SettingsScreen(
             securityAudit = securityAudit,
             onCheckExternalOta = onCheckExternalOta,
             onRunSecurityAudit = onRunSecurityAudit
+        )
+
+        OneUiSectionHeader(
+            title = if (isArSettings) "حول XYLORYN" else "About XYLORYN",
+            subtitle = if (isArSettings) "الهوية الرسمية والمعلومات التقنية" else "Brand identity & technical specifications"
         )
 
         // Company Identity Card (Separate from Vehicle Identity)
@@ -1261,4 +1293,31 @@ fun SettingsScreen(
         )
     }
 
+}
+
+@Composable
+private fun OneUiSectionHeader(
+    title: String,
+    subtitle: String
+) {
+    val colors = LocalXylorynColors.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp, start = 4.dp, end = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = title,
+            color = colors.accent,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.4.sp
+        )
+        Text(
+            text = subtitle,
+            color = colors.textSecondary,
+            fontSize = 11.sp
+        )
+    }
 }

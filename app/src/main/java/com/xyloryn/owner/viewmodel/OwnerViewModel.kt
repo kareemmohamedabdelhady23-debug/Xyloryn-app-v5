@@ -29,7 +29,6 @@ import com.xyloryn.owner.model.SecurityLogEntry
 import com.xyloryn.owner.model.ServiceRecord
 import com.xyloryn.owner.model.ThemeAppearanceMode
 import com.xyloryn.owner.model.TirePosition
-import com.xyloryn.owner.model.TripRecord
 import com.xyloryn.owner.model.VehicleStatusData
 import com.xyloryn.owner.model.WearItem
 import com.xyloryn.owner.notifications.MqttConnState
@@ -149,11 +148,6 @@ data class OwnerUiState(
     val speedLimitKmh: Int = 140,
     val geofenceEnabled: Boolean = true,
     val geofenceRadiusKm: Int = 25,
-    val tripHistory: List<TripRecord> = listOf(
-        TripRecord("t1", "القاهرة الجديدة → السخنة", "New Cairo → Ain Sokhna", "Today • 14:20", 118.4, 54, 214, 2.7),
-        TripRecord("t2", "الشيخ زايد → محور روض الفرج", "Sheikh Zayed → Rod El Farag", "Yesterday • 21:10", 42.6, 38, 168, 2.9),
-        TripRecord("t3", "حلبة الاختبار الخاصة", "Private Track Session", "Dec 10 • 09:00", 28.0, 19, 312, 2.5)
-    ),
     val wearItems: List<WearItem> = listOf(
         WearItem("w1", "تيل الفرامل السيراميك (Carbon Ceramic)", "Carbon Ceramic Brake Pads", 91, 24500),
         WearItem("w2", "زيت محرك 3-Rotor و Apex Seals", "3-Rotor Oil & Apex Seals", 84, 3570),

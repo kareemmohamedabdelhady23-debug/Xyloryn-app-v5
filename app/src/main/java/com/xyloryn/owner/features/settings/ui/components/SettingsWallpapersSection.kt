@@ -95,10 +95,10 @@ fun SettingsWallpapersSection(
             }
 
             val wallpapers = listOf(
-                Triple("wp_alpine_golden", if (isAr) "جبال الألب الذهبية" else "Alpine Golden Pass", R.drawable.wp_alpine_golden),
-                Triple("wp_coastal_sunset", if (isAr) "طريق الساحل والغروب" else "Coastal Cliff Sunset", R.drawable.wp_coastal_sunset),
-                Triple("wp_forest_mist", if (isAr) "غابة الضباب الليلية" else "Misty Pine Forest", R.drawable.wp_forest_mist),
-                Triple("wp_desert_stars", if (isAr) "الصحراء تحت النجوم" else "Desert Starlight", R.drawable.wp_desert_stars),
+                Triple("wp_xyloryn_mountain", if (isAr) "XYLORYN • طريق الجبال" else "XYLORYN • Alpine Pass", R.drawable.wp_xyloryn_mountain),
+                Triple("wp_xyloryn_coastal", if (isAr) "XYLORYN • طريق الساحل" else "XYLORYN • Coastal Cliff", R.drawable.wp_xyloryn_coastal),
+                Triple("wp_xyloryn_forest", if (isAr) "XYLORYN • الغابة الخضراء" else "XYLORYN • Emerald Forest", R.drawable.wp_xyloryn_forest),
+                Triple("wp_xyloryn_valley", if (isAr) "XYLORYN • الوادي المفتوح" else "XYLORYN • Open Valley", R.drawable.wp_xyloryn_valley),
                 Triple("top_transparent", if (isAr) "سقف شفاف" else "Transparent Top", R.drawable.car_top_transparent),
                 Triple("front", if (isAr) "الواجهة الأمامية" else "Front Hyper", R.drawable.car_front),
                 Triple("angle1", if (isAr) "زاوية ٤٥°" else "Studio 45°", R.drawable.car_angle_45_1),
