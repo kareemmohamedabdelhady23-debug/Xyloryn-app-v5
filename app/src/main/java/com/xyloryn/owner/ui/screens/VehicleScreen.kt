@@ -60,6 +60,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xyloryn.owner.i18n.LocalStrings
 import com.xyloryn.owner.i18n.formatLocalizedNumber
+import com.xyloryn.owner.domain.model.ScheduledTripPlan
+import com.xyloryn.owner.domain.model.TripRoutePreset
+import com.xyloryn.owner.features.vehicle.ui.components.TripPlannerMapCard
 import com.xyloryn.owner.model.AppLanguage
 import com.xyloryn.owner.model.ServiceRecord
 import com.xyloryn.owner.model.VehicleStatusData
@@ -85,6 +88,9 @@ fun VehicleScreen(
     geofenceRadiusKm: Int,
     onSetSpeedLimit: (Boolean, Int) -> Unit,
     onSetGeofence: (Boolean, Int) -> Unit,
+    scheduledTripPlan: ScheduledTripPlan = ScheduledTripPlan(),
+    tripPresets: List<TripRoutePreset> = emptyList(),
+    onSaveTripPlan: (ScheduledTripPlan) -> Unit = {},
     contentPadding: PaddingValues
 ) {
     val s = LocalStrings.current
@@ -473,6 +479,13 @@ fun VehicleScreen(
             }
         }
 
+
+        TripPlannerMapCard(
+            language = language,
+            plan = scheduledTripPlan,
+            presets = tripPresets,
+            onSavePlan = onSaveTripPlan
+        )
 
         // Wear & Tear Monitor
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {

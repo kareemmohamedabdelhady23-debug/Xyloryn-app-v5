@@ -47,6 +47,7 @@ import com.xyloryn.owner.i18n.LocalStrings
 import com.xyloryn.owner.model.AppLanguage
 import com.xyloryn.owner.ui.components.XylorynCompanyLogo
 import com.xyloryn.owner.ui.theme.LiquidGlassCard
+import com.xyloryn.owner.data.preferences.SecurePreferencesStore
 import com.xyloryn.owner.ui.theme.LocalXylorynColors
 
 @Composable
@@ -60,15 +61,41 @@ fun BiometricLockScreen(
     val s = LocalStrings.current
     val isAr = language == AppLanguage.AR
 
+    val secureStore = remember { SecurePreferencesStore(context) }
     var errorText by remember { mutableStateOf<String?>(null) }
     var showPasswordField by remember { mutableStateOf(false) }
     var enteredPassword by remember { mutableStateOf("") }
+    var failedAttempts by remember { mutableStateOf(0) }
+    var lockUntilMs by remember { mutableStateOf(0L) }
 
     fun verifyAppPassword() {
-        if (enteredPassword == appPasscode) {
+        val now = System.currentTimeMillis()
+        if (now < lockUntilMs) {
+            val sec = ((lockUntilMs - now) / 1000L) + 1
+            errorText = if (isAr) "محاولات كثيرة — انتظر ${sec}ث" else "Too many attempts — wait ${sec}s"
+            return
+        }
+        val clean = enteredPassword.trim()
+        if (!secureStore.hasConfiguredPasscode()) {
+            if (clean.length < 4) {
+                errorText = if (isAr) "أدخل رمز PIN جديد (4 أرقام على الأقل)" else "Set a new PIN (4+ characters)"
+                return
+            }
+            secureStore.saveAppPasscode(clean)
+            errorText = null
+            onUnlocked()
+            return
+        }
+        if (secureStore.verifyPasscode(clean)) {
+            failedAttempts = 0
             errorText = null
             onUnlocked()
         } else {
+            failedAttempts++
+            if (failedAttempts >= 5) {
+                lockUntilMs = now + 30_000L
+                failedAttempts = 0
+            }
             errorText = if (isAr) "كلمة مرور التطبيق غير صحيحة" else "Incorrect app password"
         }
     }

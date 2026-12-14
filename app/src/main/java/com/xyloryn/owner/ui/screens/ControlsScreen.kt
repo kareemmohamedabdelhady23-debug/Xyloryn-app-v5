@@ -140,9 +140,7 @@ fun ControlsScreen(
     onClearNotifications: () -> Unit,
     onReinflateTire: (TirePosition) -> Unit,
     ambientRgbHex: String = "#E11D48",
-    currentRpm: Int = 900,
     onSetAmbientRgb: (String) -> Unit = {},
-    onTriggerRev: (Int) -> Unit = {},
     onSimulateTirePuncture: (TirePosition) -> Unit,
     contentPadding: PaddingValues
 ) {
@@ -171,7 +169,7 @@ fun ControlsScreen(
             .padding(bottom = contentPadding.calculateBottomPadding())
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // Header
         Row(
@@ -320,76 +318,6 @@ fun ControlsScreen(
                             checked = status.checkEngineWarning,
                             onCheckedChange = { onToggleCheckEngineTest() }
                         )
-                        HorizontalDivider(color = colors.subtleDivider)
-                        var isRevving by remember { mutableStateOf(false) }
-                        var liveRpm by remember { mutableStateOf(currentRpm) }
-                        LaunchedEffect(isRevving) {
-                            if (isRevving) {
-                                while (isRevving) {
-                                    liveRpm = (liveRpm + 750).coerceAtMost(9000)
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onTriggerRev(liveRpm)
-                                    delay(90)
-                                }
-                            } else {
-                                while (liveRpm > 900) {
-                                    liveRpm = (liveRpm - 900).coerceAtLeast(900)
-                                    delay(70)
-                                }
-                                onTriggerRev(900)
-                            }
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = if (isAr) "دوسة بنزين حية (3-Rotor Rev)" else "Interactive 3-Rotor Rev",
-                                    color = colors.textPrimary,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = "$liveRpm RPM",
-                                    color = if (liveRpm > 6500) Color(0xFFEF4444) else colors.accent,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            LinearProgressIndicator(
-                                progress = { ((liveRpm - 900f) / 8100f).coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
-                                color = if (liveRpm > 6500) Color(0xFFEF4444) else colors.accent,
-                                trackColor = colors.glassSurface
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isRevving) Color(0xFFEF4444) else colors.accent.copy(alpha = 0.2f))
-                                    .border(1.dp, colors.accent.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-                                    .pointerInput(Unit) {
-                                        detectTapGestures(
-                                            onPress = {
-                                                isRevving = true
-                                                tryAwaitRelease()
-                                                isRevving = false
-                                            }
-                                        )
-                                    }
-                                    .padding(vertical = 11.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = if (isRevving) (if (isAr) "🔥 جاري التسارع..." else "🔥 REVVING...") else (if (isAr) "اضغط مطولاً لدوسة البنزين (REV)" else "HOLD TO REV ENGINE"),
-                                    color = if (isRevving) Color.White else colors.textPrimary,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
                     }
                 }
 

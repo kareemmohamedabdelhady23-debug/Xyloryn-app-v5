@@ -348,6 +348,9 @@ class MainActivity : FragmentActivity() {
                                         )
 
                                         BottomTab.VEHICLE -> VehicleScreen(
+                                            scheduledTripPlan = uiState.scheduledTripPlan,
+                                            tripPresets = uiState.tripPresets,
+                                            onSaveTripPlan = viewModel::saveTripPlan,
                                             status = uiState.vehicleStatus,
                                             language = uiState.language,
                                             onRefreshTelemetry = viewModel::refreshDemoTelemetry,
@@ -446,9 +449,7 @@ class MainActivity : FragmentActivity() {
                                             onClearNotifications = viewModel::clearNotifications,
                                             onReinflateTire = viewModel::reinflateTire,
                                             ambientRgbHex = uiState.ambientRgbHex,
-                                            currentRpm = uiState.currentRpm,
                                             onSetAmbientRgb = viewModel::setAmbientRgbColor,
-                                            onTriggerRev = viewModel::triggerExhaustRev,
                                             onSimulateTirePuncture = viewModel::simulateTirePuncture,
                                             contentPadding = innerPadding
                                         )

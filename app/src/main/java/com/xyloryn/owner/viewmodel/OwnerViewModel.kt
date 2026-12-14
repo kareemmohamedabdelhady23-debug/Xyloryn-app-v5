@@ -35,7 +35,12 @@ import com.xyloryn.owner.notifications.XylorynMessageSync
 import com.xyloryn.owner.notifications.MqttConnState
 import com.xyloryn.owner.notifications.XylorynMqttBridge
 import com.xyloryn.owner.notifications.XylorynSoundPlayer
+import com.xyloryn.owner.data.preferences.SecurePreferencesStore
+import com.xyloryn.owner.data.repository.TripPlannerRepository
+import com.xyloryn.owner.domain.model.ScheduledTripPlan
+import com.xyloryn.owner.domain.model.TripRoutePreset
 import com.xyloryn.owner.notifications.XylorynWebRemote
+import com.xyloryn.owner.services.synchronization.CommandManager
 import com.xyloryn.owner.widget.XylorynPhotoWidgetProvider
 import com.xyloryn.owner.widget.XylorynWidgetProvider
 import kotlinx.coroutines.Job
@@ -165,13 +170,14 @@ data class OwnerUiState(
         WearItem("w4", "مجموعة الإطارات الرياضية", "Performance Tire Set", 93, 18200)
     ),
     val ambientRgbHex: String = "#E11D48",
-    val currentRpm: Int = 900,
     val showUpdateAvailablePopup: Boolean = false,
     val updatePopupInfo: OtaUpdateInfo? = null,
     val showWelcomeV661: Boolean = false,
     val mqttState: MqttConnState = MqttConnState.DISCONNECTED,
     val mqttBroker: String = "broker.hivemq.com",
     val lastPingMs: Int? = null,
+    val scheduledTripPlan: ScheduledTripPlan = ScheduledTripPlan(),
+    val tripPresets: List<TripRoutePreset> = emptyList(),
     val gloveboxDocs: List<GloveboxDoc> = listOf(
         GloveboxDoc("d1", "رخصة تسيير السيارة", "Vehicle Registration", "EG-XYL-659-2026", "Valid thru 2028"),
         GloveboxDoc("d2", "وثيقة التأمين الشامل", "Comprehensive Insurance", "INS-99402-XYL", "Valid thru Dec 2027"),
@@ -185,6 +191,8 @@ class OwnerViewModel(
 
     private val repository = VehicleGatewayRepository()
     private val prefs = application.getSharedPreferences("xyloryn_v5_prefs", Context.MODE_PRIVATE)
+    private val securePrefs = SecurePreferencesStore(application)
+    private val tripRepo = TripPlannerRepository(application)
     private val knowledgeDb = XylorynKnowledgeDb(application)
 
     private val _uiState = MutableStateFlow(loadInitialState())
@@ -241,8 +249,8 @@ class OwnerViewModel(
         val webChannel = prefs.getString("web_channel_id", "xyloryn-sp-owner-2026") ?: "xyloryn-sp-owner-2026"
         val remoteEnabled = prefs.getBoolean("web_remote_enabled", true)
         val pairCode = prefs.getString("remote_pairing_code", "XYL-8492") ?: "XYL-8492"
-        val geminiKey = prefs.getString("gemini_api_key", "") ?: ""
-        val appPass = prefs.getString("app_passcode", "2026") ?: "2026"
+        val geminiKey = securePrefs.getGeminiApiKey()
+        val appPass = ""
         val payPts = prefs.getInt("xyloryn_pay_points", 1250)
         val sentry = prefs.getBoolean("widget_sentry", false)
         val valet = prefs.getBoolean("valet_mode", false)
@@ -268,6 +276,8 @@ class OwnerViewModel(
             guestKeyCode = validGuest,
             guestKeyExpiryMillis = if (validGuest != null) guestExp else 0L,
             vehicleStatus = repository.loadDemoStatus(),
+            scheduledTripPlan = tripRepo.loadTripPlan(),
+            tripPresets = tripRepo.presets,
             geminiApiKey = geminiKey,
             appPasscode = appPass,
             xylorynPayPoints = payPts,
@@ -315,7 +325,7 @@ class OwnerViewModel(
 
     private fun sendRemote(cmd: String, on: Boolean? = null, temp: Int? = null, index: Int? = null, tire: String? = null, colorHex: String? = null, rpm: Int? = null) {
         val st = _uiState.value
-        XylorynWebRemote.sendCommand(
+        CommandManager.dispatchCommand(
             enabled = st.webRemoteEnabled,
             pairCode = st.remotePairingCode,
             cmd = cmd,
@@ -323,8 +333,7 @@ class OwnerViewModel(
             temp = temp,
             index = index,
             tire = tire,
-            colorHex = colorHex,
-            rpm = rpm
+            colorHex = colorHex
         )
     }
 
@@ -816,7 +825,7 @@ class OwnerViewModel(
     fun updateAppPasscode(newCode: String) {
         val clean = newCode.trim()
         if (clean.length < 4) return
-        prefs.edit().putString("app_passcode", clean).apply()
+        securePrefs.saveAppPasscode(clean)
         _uiState.update { it.copy(appPasscode = clean) }
     }
 
@@ -1272,18 +1281,9 @@ class OwnerViewModel(
         sendRemote("AMBIENT_RGB", on = true, colorHex = clean)
     }
 
-    fun triggerExhaustRev(rpm: Int) {
-        val clamped = rpm.coerceIn(900, 9000)
-        _uiState.update { st ->
-            st.copy(
-                currentRpm = clamped,
-                vehicleStatus = if (clamped > 1500) st.vehicleStatus.copy(engineRunning = true) else st.vehicleStatus
-            )
-        }
-        if (clamped > 1400) {
-            XylorynSoundPlayer.playRevPulse((clamped - 900) / 8100f)
-            sendRemote("REV", rpm = clamped)
-        }
+    fun saveTripPlan(plan: ScheduledTripPlan) {
+        tripRepo.saveTripPlan(plan)
+        _uiState.update { it.copy(scheduledTripPlan = plan) }
     }
 
     fun pingCarBridge() {
@@ -1320,7 +1320,7 @@ class OwnerViewModel(
                             "LOCK" -> _uiState.update { it.copy(vehicleStatus = it.vehicleStatus.copy(doorsLocked = true)) }
                             "UNLOCK" -> _uiState.update { it.copy(vehicleStatus = it.vehicleStatus.copy(doorsLocked = false)) }
                             "START_ENGINE" -> _uiState.update { it.copy(vehicleStatus = it.vehicleStatus.copy(engineRunning = true)) }
-                            "STOP_ENGINE" -> _uiState.update { it.copy(vehicleStatus = it.vehicleStatus.copy(engineRunning = false), currentRpm = 900) }
+                            "STOP_ENGINE" -> _uiState.update { it.copy(vehicleStatus = it.vehicleStatus.copy(engineRunning = false)) }
                             "LIGHTS_ON" -> _uiState.update {
                                 it.copy(vehicleStatus = it.vehicleStatus.copy(headlightsOn = true, drlOn = true, taillightsOn = true, ambientOn = true))
                             }
