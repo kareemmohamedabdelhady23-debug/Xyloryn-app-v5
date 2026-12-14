@@ -78,7 +78,6 @@ import com.xyloryn.owner.ui.theme.LiquidGlassPill
 import com.xyloryn.owner.ui.theme.LocalXylorynColors
 import kotlinx.coroutines.delay
 import java.util.Calendar
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material3.LinearProgressIndicator
 
 @Composable

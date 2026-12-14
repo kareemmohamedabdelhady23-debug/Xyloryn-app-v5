@@ -1,5 +1,7 @@
 package com.xyloryn.owner.ui.screens
 
+import com.xyloryn.owner.features.settings.ui.components.SettingsSecurityOtaSection
+import com.xyloryn.owner.features.settings.ui.components.SettingsWallpapersSection
 import android.app.WallpaperManager
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -39,7 +41,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -156,7 +157,6 @@ fun SettingsScreen(
     val colors = LocalXylorynColors.current
     var showEditAccount by remember { mutableStateOf(false) }
     var pendingAuthProvider by remember { mutableStateOf<LinkedAuthProvider?>(null) }
-    var otaUrlDraft by remember(otaManifestUrl) { mutableStateOf(otaManifestUrl) }
     var showEditChannel by remember { mutableStateOf(false) }
     var pairCodeDraft by remember(remotePairingCode) { mutableStateOf(remotePairingCode) }
     var pairCodeSaved by remember { mutableStateOf(false) }
@@ -1029,373 +1029,24 @@ fun SettingsScreen(
 
 
         // XYLORYN Wallpapers Gallery
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Wallpaper,
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "XYLORYN Wallpapers",
-                            color = colors.textPrimary,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        LiquidGlassPill(onClick = onSyncRemoteWallpapers) {
-                            Text(
-                                text = if (isArSettings) "تحديث المسؤول" else "Sync Admin",
-                                color = colors.accent,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        if (appWallpaperKey != "none") {
-                            LiquidGlassPill(onClick = { onSelectAppWallpaper("none") }) {
-                                Text(
-                                    text = if (isArSettings) "افتراضي" else "Reset",
-                                    color = colors.textSecondary,
-                                    fontSize = 10.sp
-                                )
-                            }
-                        }
-                    }
-                }
+        SettingsWallpapersSection(
+            isAr = isArSettings,
+            appWallpaperKey = appWallpaperKey,
+            remoteWallpapers = remoteWallpapers,
+            onSelectAppWallpaper = onSelectAppWallpaper,
+            onSyncRemoteWallpapers = onSyncRemoteWallpapers
+        )
 
-                val wallpapers = listOf(
-                    Triple("wp_alpine_golden", if (isArSettings) "جبال الألب الذهبية" else "Alpine Golden Pass", R.drawable.wp_alpine_golden),
-                    Triple("wp_coastal_sunset", if (isArSettings) "طريق الساحل والغروب" else "Coastal Cliff Sunset", R.drawable.wp_coastal_sunset),
-                    Triple("wp_forest_mist", if (isArSettings) "غابة الضباب الليلية" else "Misty Pine Forest", R.drawable.wp_forest_mist),
-                    Triple("wp_desert_stars", if (isArSettings) "الصحراء تحت النجوم" else "Desert Starlight", R.drawable.wp_desert_stars),
-                    Triple("top_transparent", if (isArSettings) "سقف شفاف" else "Transparent Top", R.drawable.car_top_transparent),
-                    Triple("front", if (isArSettings) "الواجهة الأمامية" else "Front Hyper", R.drawable.car_front),
-                    Triple("angle1", if (isArSettings) "زاوية ٤٥°" else "Studio 45°", R.drawable.car_angle_45_1),
-                    Triple("angle3", if (isArSettings) "سباق ليلي" else "Night Track", R.drawable.car_angle_45_3),
-                    Triple("side", if (isArSettings) "الجانب الانسيابي" else "Aero Side", R.drawable.car_side_1),
-                    Triple("rear", if (isArSettings) "الخلفية الحمراء" else "Rear Wing", R.drawable.car_rear)
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    wallpapers.forEach { (key, title, resId) ->
-                        val selected = appWallpaperKey == key
-                        Column(
-                            modifier = Modifier
-                                .width(136.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(colors.glassSurface)
-                                .border(
-                                    width = if (selected) 1.5.dp else 1.dp,
-                                    color = if (selected) colors.accent else colors.glassBorder,
-                                    shape = RoundedCornerShape(16.dp)
-                                )
-                                .padding(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Image(
-                                painter = painterResource(id = resId),
-                                contentDescription = title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(86.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                            )
-                            Text(
-                                text = title,
-                                color = colors.textPrimary,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            LiquidGlassPill(
-                                selected = selected,
-                                onClick = { onSelectAppWallpaper(key) }
-                            ) {
-                                Text(
-                                    text = if (selected) (if (isArSettings) "مفعّلة ✓" else "Active ✓")
-                                    else (if (isArSettings) "خلفية التطبيق" else "App BG"),
-                                    color = if (selected) colors.accent else colors.textPrimary,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                            LiquidGlassPill(
-                                onClick = {
-                                    val ok = runCatching {
-                                        WallpaperManager.getInstance(context).setResource(resId)
-                                        true
-                                    }.getOrDefault(false)
-                                    Toast.makeText(
-                                        context,
-                                        if (ok) (if (isArSettings) "تم تعيين خلفية الموبايل ✓" else "Phone wallpaper set ✓")
-                                        else (if (isArSettings) "تعذر تعيين الخلفية" else "Could not set wallpaper"),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            ) {
-                                Text(
-                                    text = if (isArSettings) "خلفية الموبايل" else "Set Phone",
-                                    color = colors.accent,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                    }
-
-                    remoteWallpapers.forEach { wp ->
-                        val bmp = remember(wp.localPath) {
-                            runCatching { BitmapFactory.decodeFile(wp.localPath) }.getOrNull()
-                        }
-                        if (bmp != null) {
-                            val rKey = "remote_${wp.id}"
-                            val selected = appWallpaperKey == rKey
-                            Column(
-                                modifier = Modifier
-                                    .width(136.dp)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(colors.glassSurface)
-                                    .border(
-                                        width = if (selected) 1.5.dp else 1.dp,
-                                        color = if (selected) colors.accent else colors.glassBorder,
-                                        shape = RoundedCornerShape(16.dp)
-                                    )
-                                    .padding(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Image(
-                                    bitmap = bmp.asImageBitmap(),
-                                    contentDescription = wp.title,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(86.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                )
-                                Text(
-                                    text = wp.title,
-                                    color = colors.textPrimary,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1
-                                )
-                                LiquidGlassPill(
-                                    selected = selected,
-                                    onClick = { onSelectAppWallpaper(rKey) }
-                                ) {
-                                    Text(
-                                        text = if (selected) (if (isArSettings) "مفعّلة ✓" else "Active ✓")
-                                        else (if (isArSettings) "خلفية التطبيق" else "App BG"),
-                                        color = if (selected) colors.accent else colors.textPrimary,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                                LiquidGlassPill(
-                                    onClick = {
-                                        val ok = runCatching {
-                                            WallpaperManager.getInstance(context).setBitmap(bmp)
-                                            true
-                                        }.getOrDefault(false)
-                                        Toast.makeText(
-                                            context,
-                                            if (ok) (if (isArSettings) "تم تعيين خلفية الموبايل ✓" else "Phone wallpaper set ✓")
-                                            else (if (isArSettings) "تعذر تعيين الخلفية" else "Could not set wallpaper"),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                ) {
-                                    Text(
-                                        text = if (isArSettings) "خلفية الموبايل" else "Set Phone",
-                                        color = colors.accent,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // External OTA Update Checker (v6.6.1)
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.CloudDownload,
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (isArSettings) "التحديث الخارجي (External OTA)" else "External OTA Updater",
-                            color = colors.textPrimary,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    LiquidGlassPill {
-                        Text(
-                            text = "v${XylorynOtaUpdater.CURRENT_VERSION}",
-                            color = colors.accent,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                OutlinedTextField(
-                    value = otaUrlDraft,
-                    onValueChange = { otaUrlDraft = it },
-                    label = { Text(if (isArSettings) "رابط ملف التحديث (Manifest URL)" else "OTA Manifest URL", fontSize = 11.sp) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Button(
-                    onClick = { onCheckExternalOta(otaUrlDraft) },
-                    enabled = !isCheckingOta,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = if (isCheckingOta) {
-                            if (isArSettings) "جاري فحص التحديثات..." else "Checking for updates..."
-                        } else {
-                            if (isArSettings) "فحص التحديثات من خارج التطبيق" else "Check External Updates"
-                        },
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                otaResult?.let { info ->
-                    Text(
-                        text = if (isArSettings) info.notesAr else info.notesEn,
-                        color = if (info.hasUpdate) Color(0xFF10B981) else colors.textSecondary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    if (info.hasUpdate && info.downloadUrl.isNotBlank()) {
-                        Button(
-                            onClick = {
-                                val started = XylorynOtaUpdater.downloadApkExternal(context, info.downloadUrl, info.latestVersion)
-                                Toast.makeText(
-                                    context,
-                                    if (started) (if (isArSettings) "بدأ تحميل التحديث..." else "Downloading update...")
-                                    else (if (isArSettings) "تعذر بدء التحميل" else "Download failed"),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = if (isArSettings) "تحميل وتثبيت v${info.latestVersion}" else "Download v${info.latestVersion} APK",
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Security Shield (Anti-Malware & App Integrity)
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Security,
-                            contentDescription = null,
-                            tint = Color(0xFF10B981),
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (isArSettings) "درع الحماية ومكافحة الفيروسات" else "XYLORYN Security Shield",
-                            color = colors.textPrimary,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    LiquidGlassPill(onClick = onRunSecurityAudit) {
-                        Text(
-                            text = if (isArSettings) "فحص الآن" else "Scan Now",
-                            color = colors.accent,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                securityAudit?.let { audit ->
-                    Text(
-                        text = if (isArSettings) "مستوى الحماية: ${audit.scorePercent}% • آخر فحص: ${audit.scannedAt}"
-                        else "Protection Score: ${audit.scorePercent}% • Last Scan: ${audit.scannedAt}",
-                        color = if (audit.scorePercent >= 80) Color(0xFF10B981) else Color(0xFFF59E0B),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    audit.checks.forEach { chk ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (chk.passed) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
-                                contentDescription = null,
-                                tint = if (chk.passed) Color(0xFF10B981) else Color(0xFFEF4444),
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = if (isArSettings) chk.titleAr else chk.titleEn,
-                                    color = colors.textPrimary,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = if (isArSettings) chk.detailAr else chk.detailEn,
-                                    color = colors.textSecondary,
-                                    fontSize = 10.sp
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        // External OTA Update Checker & Security Shield
+        SettingsSecurityOtaSection(
+            isAr = isArSettings,
+            otaManifestUrl = otaManifestUrl,
+            otaResult = otaResult,
+            isCheckingOta = isCheckingOta,
+            securityAudit = securityAudit,
+            onCheckExternalOta = onCheckExternalOta,
+            onRunSecurityAudit = onRunSecurityAudit
+        )
 
         // Company Identity Card (Separate from Vehicle Identity)
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {

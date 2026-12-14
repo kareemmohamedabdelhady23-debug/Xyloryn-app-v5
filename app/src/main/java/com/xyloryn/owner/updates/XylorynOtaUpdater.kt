@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
+import com.xyloryn.owner.core.security.OtaSignatureVerifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -122,7 +123,7 @@ object XylorynOtaUpdater {
     }
 
     fun downloadApkExternal(context: Context, apkUrl: String, version: String): Boolean {
-        if (apkUrl.isBlank()) return false
+        if (apkUrl.isBlank() || !OtaSignatureVerifier.isTrustedDownloadUrl(apkUrl)) return false
         return runCatching {
             val uri = Uri.parse(apkUrl)
             if (apkUrl.endsWith(".apk", ignoreCase = true)) {
