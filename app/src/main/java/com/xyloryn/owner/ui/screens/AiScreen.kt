@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
@@ -402,7 +403,7 @@ fun AiScreen(
                     Box(
                         modifier = Modifier
                             .width(3.dp)
-                            .height((8 + (if (isThinking) ratio * 14f else ratio * 6f)).dp)
+                            .height((8f + (if (isThinking) ratio * 14f else ratio * 6f)).dp)
                             .clip(CircleShape)
                             .background(colors.accent.copy(alpha = if (isThinking) 0.95f else 0.45f))
                     )
