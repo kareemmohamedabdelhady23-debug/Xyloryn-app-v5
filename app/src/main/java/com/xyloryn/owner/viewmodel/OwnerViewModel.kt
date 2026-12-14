@@ -210,11 +210,6 @@ class OwnerViewModel(
         syncAdminWallpapers()
         startWebPollingIfEnabled()
         startTelemetryPollingIfEnabled()
-        if (enabled) {
-            XylorynMqttBridge.start(cleanCode) { topic, payload ->
-                handleMqttMessage(topic, payload)
-            }
-        }
         if (_uiState.value.webSyncEnabled || _uiState.value.webRemoteEnabled) {
             XylorynMessageService.start(application)
             XylorynMqttBridge.start(_uiState.value.remotePairingCode) { topic, payload ->
@@ -318,7 +313,7 @@ class OwnerViewModel(
         }
     }
 
-    private fun sendRemote(cmd: String, on: Boolean? = null, temp: Int? = null, index: Int? = null, tire: String? = null) {
+    private fun sendRemote(cmd: String, on: Boolean? = null, temp: Int? = null, index: Int? = null, tire: String? = null, colorHex: String? = null, rpm: Int? = null) {
         val st = _uiState.value
         XylorynWebRemote.sendCommand(
             enabled = st.webRemoteEnabled,
@@ -327,7 +322,9 @@ class OwnerViewModel(
             on = on,
             temp = temp,
             index = index,
-            tire = tire
+            tire = tire,
+            colorHex = colorHex,
+            rpm = rpm
         )
     }
 
@@ -1269,7 +1266,7 @@ class OwnerViewModel(
         _uiState.update { st ->
             st.copy(
                 ambientRgbHex = clean,
-                vehicleStatus = st.vehicleStatus.copy(ambientLightsOn = true)
+                vehicleStatus = st.vehicleStatus.copy(ambientOn = true)
             )
         }
         sendRemote("AMBIENT_RGB", on = true, colorHex = clean)
@@ -1325,24 +1322,24 @@ class OwnerViewModel(
                             "START_ENGINE" -> _uiState.update { it.copy(vehicleStatus = it.vehicleStatus.copy(engineRunning = true)) }
                             "STOP_ENGINE" -> _uiState.update { it.copy(vehicleStatus = it.vehicleStatus.copy(engineRunning = false), currentRpm = 900) }
                             "LIGHTS_ON" -> _uiState.update {
-                                it.copy(vehicleStatus = it.vehicleStatus.copy(headlightsOn = true, drlOn = true, taillightsOn = true, ambientLightsOn = true))
+                                it.copy(vehicleStatus = it.vehicleStatus.copy(headlightsOn = true, drlOn = true, taillightsOn = true, ambientOn = true))
                             }
                             "LIGHTS_OFF" -> _uiState.update {
-                                it.copy(vehicleStatus = it.vehicleStatus.copy(headlightsOn = false, drlOn = false, taillightsOn = false, ambientLightsOn = false))
+                                it.copy(vehicleStatus = it.vehicleStatus.copy(headlightsOn = false, drlOn = false, taillightsOn = false, ambientOn = false))
                             }
                             "HEADLIGHTS" -> _uiState.update { it.copy(vehicleStatus = it.vehicleStatus.copy(headlightsOn = j.optBoolean("on", true))) }
                             "DRL" -> _uiState.update { it.copy(vehicleStatus = it.vehicleStatus.copy(drlOn = j.optBoolean("on", true))) }
                             "TAILLIGHTS" -> _uiState.update { it.copy(vehicleStatus = it.vehicleStatus.copy(taillightsOn = j.optBoolean("on", true))) }
-                            "AMBIENT" -> _uiState.update { it.copy(vehicleStatus = it.vehicleStatus.copy(ambientLightsOn = j.optBoolean("on", true))) }
+                            "AMBIENT" -> _uiState.update { it.copy(vehicleStatus = it.vehicleStatus.copy(ambientOn = j.optBoolean("on", true))) }
                             "AMBIENT_RGB" -> {
                                 val hex = j.optString("color", "#E11D48")
                                 prefs.edit().putString("ambient_rgb_hex", hex).apply()
-                                _uiState.update { it.copy(ambientRgbHex = hex, vehicleStatus = it.vehicleStatus.copy(ambientLightsOn = true)) }
+                                _uiState.update { it.copy(ambientRgbHex = hex, vehicleStatus = it.vehicleStatus.copy(ambientOn = true)) }
                             }
                             "SENTRY" -> _uiState.update { it.copy(sentryMode = j.optBoolean("on", true)) }
                             "VALET" -> _uiState.update { it.copy(valetMode = j.optBoolean("on", true)) }
                             "CLIMATE" -> _uiState.update {
-                                it.copy(vehicleStatus = it.vehicleStatus.copy(climateOn = j.optBoolean("on", true), climateTempC = j.optInt("temp", 21)))
+                                it.copy(vehicleStatus = it.vehicleStatus.copy(climateActive = j.optBoolean("on", true), climateTempC = j.optInt("temp", 21)))
                             }
                         }
                     }

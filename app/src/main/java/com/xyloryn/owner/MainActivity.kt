@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -43,13 +42,8 @@ import com.xyloryn.owner.notifications.MqttConnState
 import com.xyloryn.owner.notifications.XylorynSoundPlayer
 import com.xyloryn.owner.updates.XylorynOtaUpdater
 import androidx.compose.ui.res.painterResource
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -62,10 +56,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -226,7 +218,7 @@ class MainActivity : FragmentActivity() {
                                                         if (upd.downloadUrl.isNotBlank()) {
                                                             XylorynOtaUpdater.downloadApkExternal(context, upd.downloadUrl, upd.latestVersion)
                                                         }
-                                                        viewModel::dismissUpdatePopup()
+                                                        viewModel.dismissUpdatePopup()
                                                     },
                                                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
                                                     modifier = Modifier.weight(1f)
