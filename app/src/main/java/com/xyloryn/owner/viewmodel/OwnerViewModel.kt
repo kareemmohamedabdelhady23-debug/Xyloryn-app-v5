@@ -32,6 +32,9 @@ import com.xyloryn.owner.updates.OtaUpdateInfo
 import com.xyloryn.owner.updates.XylorynOtaUpdater
 import com.xyloryn.owner.notifications.XylorynMessageService
 import com.xyloryn.owner.notifications.XylorynMessageSync
+import com.xyloryn.owner.notifications.MqttConnState
+import com.xyloryn.owner.notifications.XylorynMqttBridge
+import com.xyloryn.owner.notifications.XylorynSoundPlayer
 import com.xyloryn.owner.notifications.XylorynWebRemote
 import com.xyloryn.owner.widget.XylorynPhotoWidgetProvider
 import com.xyloryn.owner.widget.XylorynWidgetProvider
@@ -161,6 +164,14 @@ data class OwnerUiState(
         WearItem("w3", "بطارية الطوارئ و 12V", "12V & Rear Emergency Battery", 96, 42000),
         WearItem("w4", "مجموعة الإطارات الرياضية", "Performance Tire Set", 93, 18200)
     ),
+    val ambientRgbHex: String = "#E11D48",
+    val currentRpm: Int = 900,
+    val showUpdateAvailablePopup: Boolean = false,
+    val updatePopupInfo: OtaUpdateInfo? = null,
+    val showWelcomeV661: Boolean = false,
+    val mqttState: MqttConnState = MqttConnState.DISCONNECTED,
+    val mqttBroker: String = "broker.hivemq.com",
+    val lastPingMs: Int? = null,
     val gloveboxDocs: List<GloveboxDoc> = listOf(
         GloveboxDoc("d1", "رخصة تسيير السيارة", "Vehicle Registration", "EG-XYL-659-2026", "Valid thru 2028"),
         GloveboxDoc("d2", "وثيقة التأمين الشامل", "Comprehensive Insurance", "INS-99402-XYL", "Valid thru Dec 2027"),
@@ -199,7 +210,22 @@ class OwnerViewModel(
         syncAdminWallpapers()
         startWebPollingIfEnabled()
         startTelemetryPollingIfEnabled()
-        if (_uiState.value.webSyncEnabled || _uiState.value.webRemoteEnabled) XylorynMessageService.start(application)
+        if (enabled) {
+            XylorynMqttBridge.start(cleanCode) { topic, payload ->
+                handleMqttMessage(topic, payload)
+            }
+        }
+        if (_uiState.value.webSyncEnabled || _uiState.value.webRemoteEnabled) {
+            XylorynMessageService.start(application)
+            XylorynMqttBridge.start(_uiState.value.remotePairingCode) { topic, payload ->
+                handleMqttMessage(topic, payload)
+            }
+        }
+        viewModelScope.launch {
+            XylorynMqttBridge.state.collect { st ->
+                _uiState.update { it.copy(mqttState = st, mqttBroker = XylorynMqttBridge.brokerHost.value) }
+            }
+        }
     }
 
     private fun loadInitialState(): OwnerUiState {
@@ -256,6 +282,8 @@ class OwnerViewModel(
             linkedAccountEmail = prefs.getString("linked_email", "") ?: "",
             appWallpaperKey = prefs.getString("app_wallpaper_key", "none") ?: "none",
             remoteWallpapers = loadSavedRemoteWallpapers(),
+            showWelcomeV661 = !prefs.getBoolean("seen_welcome_v661", false),
+            ambientRgbHex = prefs.getString("ambient_rgb_hex", "#E11D48") ?: "#E11D48",
             otaManifestUrl = prefs.getString("ota_manifest_url", XylorynOtaUpdater.DEFAULT_MANIFEST_URL)
                 ?: XylorynOtaUpdater.DEFAULT_MANIFEST_URL,
             speedLimitEnabled = prefs.getBoolean("speed_limit_enabled", false),
@@ -406,6 +434,11 @@ class OwnerViewModel(
             .apply()
         _uiState.update { it.copy(webRemoteEnabled = enabled, remotePairingCode = cleanCode) }
         startTelemetryPollingIfEnabled()
+        if (enabled) {
+            XylorynMqttBridge.start(cleanCode) { topic, payload ->
+                handleMqttMessage(topic, payload)
+            }
+        }
     }
 
     fun sendCockpitAngle(index: Int) {
@@ -1073,10 +1106,13 @@ class OwnerViewModel(
         _uiState.update { it.copy(otaManifestUrl = clean, isCheckingOta = true) }
         viewModelScope.launch {
             val res = XylorynOtaUpdater.checkForUpdate(clean)
+            val info = res.getOrNull()
             _uiState.update {
                 it.copy(
                     isCheckingOta = false,
-                    otaResult = res.getOrNull()
+                    otaResult = info,
+                    updatePopupInfo = if (info?.hasUpdate == true) info else it.updatePopupInfo,
+                    showUpdateAvailablePopup = if (info?.hasUpdate == true) true else it.showUpdateAvailablePopup
                 )
             }
         }
@@ -1215,6 +1251,184 @@ class OwnerViewModel(
                 existing.take(20)
             }
             _uiState.update { it.copy(remoteWallpapers = newItems) }
+        }
+    }
+
+    fun dismissWelcomeV661() {
+        prefs.edit().putBoolean("seen_welcome_v661", true).apply()
+        _uiState.update { it.copy(showWelcomeV661 = false) }
+    }
+
+    fun dismissUpdatePopup() {
+        _uiState.update { it.copy(showUpdateAvailablePopup = false) }
+    }
+
+    fun setAmbientRgbColor(hex: String) {
+        val clean = hex.trim().uppercase()
+        prefs.edit().putString("ambient_rgb_hex", clean).apply()
+        _uiState.update { st ->
+            st.copy(
+                ambientRgbHex = clean,
+                vehicleStatus = st.vehicleStatus.copy(ambientLightsOn = true)
+            )
+        }
+        sendRemote("AMBIENT_RGB", on = true, colorHex = clean)
+    }
+
+    fun triggerExhaustRev(rpm: Int) {
+        val clamped = rpm.coerceIn(900, 9000)
+        _uiState.update { st ->
+            st.copy(
+                currentRpm = clamped,
+                vehicleStatus = if (clamped > 1500) st.vehicleStatus.copy(engineRunning = true) else st.vehicleStatus
+            )
+        }
+        if (clamped > 1400) {
+            XylorynSoundPlayer.playRevPulse((clamped - 900) / 8100f)
+            sendRemote("REV", rpm = clamped)
+        }
+    }
+
+    fun pingCarBridge() {
+        val code = XylorynWebRemote.normalizeCode(_uiState.value.remotePairingCode)
+        val payload = JSONObject().apply {
+            put("cmd", "PING")
+            put("source", "APP")
+            put("ts", System.currentTimeMillis())
+        }.toString()
+        XylorynMqttBridge.publishAsync("xyloryn/v6/$code/cmd", payload)
+        XylorynWebRemote.sendCommand(_uiState.value.webRemoteEnabled, code, "PING")
+    }
+
+    private fun handleMqttMessage(topic: String, payload: String) {
+        viewModelScope.launch {
+            runCatching {
+                val clean = payload.trim()
+                if (clean.isEmpty()) return@launch
+                when {
+                    topic.endsWith("/cmd") -> {
+                        val j = JSONObject(clean)
+                        val cmd = j.optString("cmd").uppercase()
+                        if (cmd == "PING") {
+                            val ts = j.optLong("ts", System.currentTimeMillis())
+                            val code = XylorynWebRemote.normalizeCode(_uiState.value.remotePairingCode)
+                            XylorynMqttBridge.publishAsync(
+                                "xyloryn/v6/$code/ping_res",
+                                JSONObject().apply { put("ts", ts); put("from", "APP") }.toString()
+                            )
+                            return@launch
+                        }
+                        if (j.optString("source") == "APP") return@launch
+                        when (cmd) {
+                            "LOCK" -> _uiState.update { it.copy(vehicleStatus = it.vehicleStatus.copy(doorsLocked = true)) }
+                            "UNLOCK" -> _uiState.update { it.copy(vehicleStatus = it.vehicleStatus.copy(doorsLocked = false)) }
+                            "START_ENGINE" -> _uiState.update { it.copy(vehicleStatus = it.vehicleStatus.copy(engineRunning = true)) }
+                            "STOP_ENGINE" -> _uiState.update { it.copy(vehicleStatus = it.vehicleStatus.copy(engineRunning = false), currentRpm = 900) }
+                            "LIGHTS_ON" -> _uiState.update {
+                                it.copy(vehicleStatus = it.vehicleStatus.copy(headlightsOn = true, drlOn = true, taillightsOn = true, ambientLightsOn = true))
+                            }
+                            "LIGHTS_OFF" -> _uiState.update {
+                                it.copy(vehicleStatus = it.vehicleStatus.copy(headlightsOn = false, drlOn = false, taillightsOn = false, ambientLightsOn = false))
+                            }
+                            "HEADLIGHTS" -> _uiState.update { it.copy(vehicleStatus = it.vehicleStatus.copy(headlightsOn = j.optBoolean("on", true))) }
+                            "DRL" -> _uiState.update { it.copy(vehicleStatus = it.vehicleStatus.copy(drlOn = j.optBoolean("on", true))) }
+                            "TAILLIGHTS" -> _uiState.update { it.copy(vehicleStatus = it.vehicleStatus.copy(taillightsOn = j.optBoolean("on", true))) }
+                            "AMBIENT" -> _uiState.update { it.copy(vehicleStatus = it.vehicleStatus.copy(ambientLightsOn = j.optBoolean("on", true))) }
+                            "AMBIENT_RGB" -> {
+                                val hex = j.optString("color", "#E11D48")
+                                prefs.edit().putString("ambient_rgb_hex", hex).apply()
+                                _uiState.update { it.copy(ambientRgbHex = hex, vehicleStatus = it.vehicleStatus.copy(ambientLightsOn = true)) }
+                            }
+                            "SENTRY" -> _uiState.update { it.copy(sentryMode = j.optBoolean("on", true)) }
+                            "VALET" -> _uiState.update { it.copy(valetMode = j.optBoolean("on", true)) }
+                            "CLIMATE" -> _uiState.update {
+                                it.copy(vehicleStatus = it.vehicleStatus.copy(climateOn = j.optBoolean("on", true), climateTempC = j.optInt("temp", 21)))
+                            }
+                        }
+                    }
+                    topic.endsWith("/telemetry") -> {
+                        val j = JSONObject(clean)
+                        if (j.optString("eventType") == "TIRE_STATUS") {
+                            val tireCode = j.optString("tire").uppercase()
+                            val pos = TirePosition.entries.firstOrNull { it.code == tireCode } ?: return@launch
+                            applyTireStatus(
+                                position = pos,
+                                psi = j.optInt("psi", 35),
+                                fillPercent = j.optInt("fillPercent", 97),
+                                punctured = j.optBoolean("punctured", false),
+                                notifySystem = true
+                            )
+                        }
+                    }
+                    topic.endsWith("/messages") -> {
+                        val j = JSONObject(clean)
+                        val title = j.optString("title", "XYLORYN").ifBlank { "XYLORYN" }
+                        val msg = j.optString("message", "").trim()
+                        val prio = j.optInt("priority", 3)
+                        if (msg.isNotEmpty()) {
+                            val n = OwnerNotification(
+                                id = "mqtt_${System.currentTimeMillis()}",
+                                messageKey = "web",
+                                customMessage = "$title: $msg",
+                                timestampLabel = nowTime(),
+                                severity = if (prio >= 4) NotificationSeverity.PRIORITY else NotificationSeverity.INFO
+                            )
+                            _uiState.update { st -> st.copy(notifications = (listOf(n) + st.notifications).take(30)) }
+                            XylorynMessageSync.showSystemNotification(
+                                context = getApplication(),
+                                title = title,
+                                message = msg,
+                                notifId = n.id.hashCode(),
+                                isAlert = prio >= 5
+                            )
+                        }
+                    }
+                    topic.endsWith("/wallpapers") -> {
+                        val j = JSONObject(clean)
+                        if (j.optString("eventType") == "WALLPAPER_ADD") {
+                            val wpTitle = j.optString("title", "Admin Wallpaper")
+                            val imgUrl = j.optString("url", "").trim()
+                            if (imgUrl.startsWith("http")) {
+                                val id = "mqtt_wp_${System.currentTimeMillis()}"
+                                val wpDir = File(getApplication<Application>().filesDir, "wallpapers").apply { mkdirs() }
+                                val targetFile = File(wpDir, "$id.jpg")
+                                val ok = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        val c = (URL(imgUrl).openConnection() as HttpURLConnection).apply {
+                                            connectTimeout = 8000; readTimeout = 10000
+                                        }
+                                        if (c.responseCode in 200..299) {
+                                            c.inputStream.use { inp -> targetFile.outputStream().use { out -> inp.copyTo(out) } }
+                                            c.disconnect()
+                                            targetFile.length() > 100
+                                        } else { c.disconnect(); false }
+                                    }.getOrDefault(false)
+                                }
+                                if (ok) {
+                                    val newWp = RemoteWallpaper(id, wpTitle, targetFile.absolutePath, imgUrl)
+                                    _uiState.update { st -> st.copy(remoteWallpapers = (listOf(newWp) + st.remoteWallpapers).take(20)) }
+                                    XylorynSoundPlayer.playMessageChime(getApplication())
+                                }
+                            }
+                        }
+                    }
+                    topic == "xyloryn/v6/ota" -> {
+                        val info = XylorynOtaUpdater.parseOtaJson(clean) ?: return@launch
+                        if (info.hasUpdate) {
+                            _uiState.update { it.copy(otaResult = info, updatePopupInfo = info, showUpdateAvailablePopup = true) }
+                            XylorynSoundPlayer.playMessageChime(getApplication())
+                        }
+                    }
+                    topic.endsWith("/ping_res") -> {
+                        val j = JSONObject(clean)
+                        val ts = j.optLong("ts", 0L)
+                        if (ts > 0L) {
+                            val ms = (System.currentTimeMillis() - ts).toInt().coerceIn(1, 9999)
+                            _uiState.update { it.copy(lastPingMs = ms) }
+                        }
+                    }
+                }
+            }
         }
     }
 

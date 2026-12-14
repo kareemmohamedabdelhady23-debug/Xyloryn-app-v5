@@ -23,9 +23,30 @@ data class OtaUpdateInfo(
 )
 
 object XylorynOtaUpdater {
-    const val CURRENT_VERSION = "6.5.9"
-    const val CURRENT_CODE = 659
+    const val CURRENT_VERSION = "6.6.1"
+    const val CURRENT_CODE = 661
     const val DEFAULT_MANIFEST_URL = "https://ntfy.sh/xyloryn-ota-v6/json?poll=1&since=24h"
+
+
+    fun parseOtaJson(rawJson: String): OtaUpdateInfo? {
+        return runCatching {
+            val j = JSONObject(rawJson.trim())
+            val ver = j.optString("version", CURRENT_VERSION)
+            val bCode = j.optInt("buildCode", CURRENT_CODE)
+            val dl = j.optString("apkUrl", "")
+            val notesAr = j.optString("notesAr", "تحديث جديد متاح: v$ver")
+            val notesEn = j.optString("notesEn", "New update available: v$ver")
+            val forceShow = j.optBoolean("forcePopup", false)
+            OtaUpdateInfo(
+                latestVersion = ver,
+                buildCode = bCode,
+                downloadUrl = dl,
+                notesAr = notesAr,
+                notesEn = notesEn,
+                hasUpdate = forceShow || (bCode > CURRENT_CODE)
+            )
+        }.getOrNull()
+    }
 
     suspend fun checkForUpdate(manifestUrl: String): Result<OtaUpdateInfo> = withContext(Dispatchers.IO) {
         runCatching {

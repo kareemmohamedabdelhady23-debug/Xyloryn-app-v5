@@ -388,6 +388,25 @@ fun AiScreen(
                 )
             )
 
+            val waveTrans = rememberInfiniteTransition(label = "voiceWave")
+            val bar1 by waveTrans.animateFloat(0.3f, 1f, infiniteRepeatable(tween(420), RepeatMode.Reverse), label = "w1")
+            val bar2 by waveTrans.animateFloat(0.9f, 0.25f, infiniteRepeatable(tween(360), RepeatMode.Reverse), label = "w2")
+            val bar3 by waveTrans.animateFloat(0.4f, 0.95f, infiniteRepeatable(tween(500), RepeatMode.Reverse), label = "w3")
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.padding(end = 2.dp)
+            ) {
+                listOf(bar1, bar2, bar3).forEach { ratio ->
+                    Box(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .height((8 + (if (isThinking) ratio * 14f else ratio * 6f)).dp)
+                            .clip(CircleShape)
+                            .background(colors.accent.copy(alpha = if (isThinking) 0.95f else 0.45f))
+                    )
+                }
+            }
             IconButton(
                 onClick = {
                     val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {

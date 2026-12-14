@@ -21,6 +21,27 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.layout.ContentScale
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import com.xyloryn.owner.notifications.MqttConnState
+import com.xyloryn.owner.notifications.XylorynSoundPlayer
+import com.xyloryn.owner.updates.XylorynOtaUpdater
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -155,6 +176,127 @@ class MainActivity : FragmentActivity() {
                                 )
                             }
 
+                            if (uiState.showUpdateAvailablePopup && uiState.updatePopupInfo != null) {
+                                val upd = uiState.updatePopupInfo!!
+                                Dialog(onDismissRequest = viewModel::dismissUpdatePopup) {
+                                    Surface(
+                                        shape = RoundedCornerShape(26.dp),
+                                        color = colors.glassElevated,
+                                        border = BorderStroke(1.5.dp, colors.accent.copy(alpha = 0.7f)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(22.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Text(
+                                                text = "NEW UPDATE IS AVAILABLE",
+                                                color = colors.accent,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                letterSpacing = 1.4.sp
+                                            )
+                                            Text(
+                                                text = if (isAr) "تحديث جديد متاح الآن • v${upd.latestVersion}" else "XYLORYN v${upd.latestVersion} Ready",
+                                                color = colors.textPrimary,
+                                                fontSize = 18.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                textAlign = TextAlign.Center
+                                            )
+                                            Text(
+                                                text = if (isAr) upd.notesAr else upd.notesEn,
+                                                color = colors.textSecondary,
+                                                fontSize = 13.sp,
+                                                textAlign = TextAlign.Center
+                                            )
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                OutlinedButton(
+                                                    onClick = viewModel::dismissUpdatePopup,
+                                                    modifier = Modifier.weight(1f)
+                                                ) {
+                                                    Text(if (isAr) "لاحقاً" else "Later", color = colors.textSecondary)
+                                                }
+                                                Button(
+                                                    onClick = {
+                                                        if (upd.downloadUrl.isNotBlank()) {
+                                                            XylorynOtaUpdater.downloadApkExternal(context, upd.downloadUrl, upd.latestVersion)
+                                                        }
+                                                        viewModel::dismissUpdatePopup()
+                                                    },
+                                                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                                                    modifier = Modifier.weight(1f)
+                                                ) {
+                                                    Text(if (isAr) "تحميل الآن" else "Update Now", color = Color.White)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (uiState.showWelcomeV661) {
+                                Dialog(onDismissRequest = viewModel::dismissWelcomeV661) {
+                                    Surface(
+                                        shape = RoundedCornerShape(28.dp),
+                                        color = colors.glassElevated,
+                                        border = BorderStroke(1.5.dp, colors.accent.copy(alpha = 0.65f)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(22.dp),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Text(
+                                                text = "WELCOME TO v6.6.1",
+                                                color = colors.accent,
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                letterSpacing = 1.6.sp
+                                            )
+                                            Text(
+                                                text = if (isAr) "أهلاً بك في تحديث XYLORYN v6.6.1" else "What's New in XYLORYN v6.6.1",
+                                                color = colors.textPrimary,
+                                                fontSize = 18.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            val highlights = if (isAr) listOf(
+                                                "• ربط فوري ثنائي الاتجاه عبر MQTT TLS + مؤشر اتصال وPing حي",
+                                                "• خلفيات طبيعية احترافية لسيارة XYLORYN في الجبال والبحر والصحراء",
+                                                "• نغمة رسائل وطوارئ فخمة مخصصة للتطبيق",
+                                                "• نافذة تحديث منبثقة فورية في منتصف الشاشة عند وصول تحديث",
+                                                "• تحكم بألوان الإضاءة المحيطة RGB + دوسة بنزين Rev تفاعلية + تشغيل بالضغط المطوّل + موجة صوتية للذكاء الاصطناعي"
+                                            ) else listOf(
+                                                "• Instant Two-Way MQTT TLS Bridge + Live Connection & Ping",
+                                                "• Scenic Automotive Wallpapers in Alps, Coast, Forest & Desert",
+                                                "• Custom Luxury Message & Alert Chime Audio",
+                                                "• Centered Instant 'New Update Is Available' OTA Popup",
+                                                "• Live Ambient RGB Color Studio, Interactive 3-Rotor Rev, Hold-to-Start Haptics & AI Voice Waveform"
+                                            )
+                                            highlights.forEach { line ->
+                                                Text(text = line, color = colors.textSecondary, fontSize = 12.sp, lineHeight = 18.sp)
+                                            }
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            Button(
+                                                onClick = viewModel::dismissWelcomeV661,
+                                                colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Text(
+                                                    text = if (isAr) "ابدأ التجربة الآن" else "Get Started",
+                                                    color = Color.White,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
                             Scaffold(
                                 modifier = Modifier.fillMaxSize(),
                                 containerColor = colors.background,
@@ -166,6 +308,10 @@ class MainActivity : FragmentActivity() {
                                 }
                             ) { innerPadding ->
                                 val wallpaperRes = when (uiState.appWallpaperKey) {
+                                    "wp_alpine_golden" -> R.drawable.wp_alpine_golden
+                                    "wp_coastal_sunset" -> R.drawable.wp_coastal_sunset
+                                    "wp_forest_mist" -> R.drawable.wp_forest_mist
+                                    "wp_desert_stars" -> R.drawable.wp_desert_stars
                                     "top_transparent" -> R.drawable.car_top_transparent
                                     "front" -> R.drawable.car_front
                                     "angle1" -> R.drawable.car_angle_45_1
@@ -307,6 +453,10 @@ class MainActivity : FragmentActivity() {
                                             onDeleteNotification = viewModel::deleteNotification,
                                             onClearNotifications = viewModel::clearNotifications,
                                             onReinflateTire = viewModel::reinflateTire,
+                                            ambientRgbHex = uiState.ambientRgbHex,
+                                            currentRpm = uiState.currentRpm,
+                                            onSetAmbientRgb = viewModel::setAmbientRgbColor,
+                                            onTriggerRev = viewModel::triggerExhaustRev,
                                             onSimulateTirePuncture = viewModel::simulateTirePuncture,
                                             contentPadding = innerPadding
                                         )
@@ -352,6 +502,11 @@ class MainActivity : FragmentActivity() {
                                             onSelectAppWallpaper = viewModel::selectAppWallpaper,
                                             onSyncRemoteWallpapers = viewModel::syncAdminWallpapers,
                                             onCheckExternalOta = viewModel::checkExternalOtaUpdate,
+                                            mqttState = uiState.mqttState,
+                                            mqttBroker = uiState.mqttBroker,
+                                            lastPingMs = uiState.lastPingMs,
+                                            onPingCar = viewModel::pingCarBridge,
+                                            onTestMessageSound = { XylorynSoundPlayer.playMessageChime(context) },
                                             onRunSecurityAudit = viewModel::runSecurityShieldAudit,
                                             contentPadding = innerPadding
                                         )

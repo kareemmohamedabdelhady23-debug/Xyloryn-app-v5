@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -27,24 +29,43 @@ import java.util.Date
 import java.util.Locale
 
 object XylorynMessageSync {
-    private const val CHANNEL_ID = "xyloryn_owner_alerts"
+    private const val CHANNEL_ID = "xyloryn_owner_alerts_v661"
     private const val CHANNEL_NAME = "XYLORYN Messages"
 
     fun ensureNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val soundUri = Uri.parse("android.resource://${context.packageName}/${R.raw.xyloryn_msg_chime}")
+            val audioAttrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 CHANNEL_NAME,
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Messages sent from XYLORYN Web Messenger"
+                description = "Messages and alerts from XYLORYN Command Center"
+                setSound(soundUri, audioAttrs)
+                enableVibration(true)
             }
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(channel)
         }
     }
 
-    fun showSystemNotification(context: Context, title: String, message: String, notifId: Int) {
+    fun showSystemNotification(
+        context: Context,
+        title: String,
+        message: String,
+        notifId: Int,
+        isAlert: Boolean = false
+    ) {
+        if (isAlert) {
+            XylorynSoundPlayer.playAlertChime(context)
+        } else {
+            XylorynSoundPlayer.playMessageChime(context)
+        }
+
         if (Build.VERSION.SDK_INT >= 33) {
             val granted = ContextCompat.checkSelfPermission(
                 context,
@@ -64,11 +85,15 @@ object XylorynMessageSync {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val soundRes = if (isAlert) R.raw.xyloryn_alert_chime else R.raw.xyloryn_msg_chime
+        val soundUri = Uri.parse("android.resource://${context.packageName}/$soundRes")
+
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setSound(soundUri)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)

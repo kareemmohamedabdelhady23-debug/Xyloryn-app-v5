@@ -37,19 +37,28 @@ object XylorynWebRemote {
         on: Boolean? = null,
         temp: Int? = null,
         index: Int? = null,
-        tire: String? = null
+        tire: String? = null,
+        colorHex: String? = null,
+        rpm: Int? = null
     ) {
         if (!enabled) return
         val code = normalizeCode(pairCode)
         val payload = JSONObject().apply {
             put("cmd", cmd)
+            put("source", "APP")
             if (on != null) put("on", on)
             if (temp != null) put("temp", temp)
             if (index != null) put("index", index)
             if (tire != null) put("tire", tire)
+            if (colorHex != null) put("color", colorHex)
+            if (rpm != null) put("rpm", rpm)
             put("ts", System.currentTimeMillis())
         }.toString()
 
+        // 1. Primary instant MQTT over TLS relay
+        XylorynMqttBridge.publishAsync("xyloryn/v6/$code/cmd", payload)
+
+        // 2. Secondary ntfy.sh HTTP fallback
         scope.launch {
             runCatching {
                 val url = URL("https://ntfy.sh/xyloryn-remote-$code")

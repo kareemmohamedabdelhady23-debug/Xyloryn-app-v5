@@ -77,6 +77,9 @@ import com.xyloryn.owner.ui.theme.LiquidGlassCard
 import com.xyloryn.owner.ui.theme.LiquidGlassPill
 import com.xyloryn.owner.ui.theme.LocalXylorynColors
 import kotlinx.coroutines.delay
+import java.util.Calendar
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.material3.LinearProgressIndicator
 
 @Composable
 fun HomeScreen(
@@ -162,9 +165,17 @@ fun HomeScreen(
                 }
             }
 
+            val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
+            val isArBadge = language == AppLanguage.AR
+            val weatherLabel = when (hour) {
+                in 5..10 -> if (isArBadge) "🌅 إضاءة الشروق" else "🌅 Dawn Light"
+                in 11..16 -> if (isArBadge) "☀️ شمس النهار" else "☀️ Daylight"
+                in 17..19 -> if (isArBadge) "🌇 ساعة الغروب" else "🌇 Golden Hour"
+                else -> if (isArBadge) "🌙 وضع ليلي" else "🌙 Night Stealth"
+            }
             LiquidGlassPill {
                 Text(
-                    text = s.demoBadge,
+                    text = weatherLabel,
                     color = colors.accent,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold
@@ -542,15 +553,98 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             val engineOn = status.engineRunning
-            Button(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    flashPulse = true
-                    onToggleEngine()
-                },
+            var holdProgress by remember { mutableStateOf(0f) }
+            var isHoldingEngine by remember { mutableStateOf(false) }
+            LaunchedEffect(isHoldingEngine) {
+                if (isHoldingEngine) {
+                    holdProgress = 0f
+                    while (isHoldingEngine && holdProgress < 1f) {
+                        delay(45)
+                        holdProgress = (holdProgress + 0.06f).coerceAtMost(1f)
+                        if ((holdProgress * 100).toInt() % 25 == 0) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                    }
+                    if (holdProgress >= 1f) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        flashPulse = true
+                        onToggleEngine()
+                        isHoldingEngine = false
+                        holdProgress = 0f
+                    }
+                } else {
+                    holdProgress = 0f
+                }
+            }
+            Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(54.dp),
+                    .height(54.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(if (engineOn) Color(0xFFD91E2A) else colors.glassElevated)
+                    .pointerInput(engineOn) {
+                        detectTapGestures(
+                            onTap = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                flashPulse = true
+                                onToggleEngine()
+                            },
+                            onPress = {
+                                isHoldingEngine = true
+                                tryAwaitRelease()
+                                isHoldingEngine = false
+                            }
+                        )
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                if (holdProgress > 0f) {
+                    LinearProgressIndicator(
+                        progress = { holdProgress },
+                        modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).height(3.dp),
+                        color = Color.White,
+                        trackColor = Color.Transparent
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier.padding(horizontal = 10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PowerSettingsNew,
+                        contentDescription = null,
+                        tint = if (engineOn) Color.White else colors.textPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Column {
+                        Text(
+                            text = if (engineOn) {
+                                if (isArHome) "إيقاف المحرك" else "STOP ENGINE"
+                            } else {
+                                if (isArHome) "اضغط مطولاً للتشغيل" else "HOLD TO START"
+                            },
+                            color = if (engineOn) Color.White else colors.textPrimary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (engineOn) {
+                            Text(
+                                text = if (isArHome) "تسخين ${status.engineTempC}°C (${engineWarmupSeconds}ث)" else "Warming ${status.engineTempC}°C (${engineWarmupSeconds}s)",
+                                fontSize = 10.sp,
+                                color = Color.White.copy(alpha = 0.85f),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+            if (false) Button(
+                onClick = {},
+                modifier = Modifier.size(0.dp),
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (engineOn) Color(0xFFD91E2A) else colors.glassElevated,

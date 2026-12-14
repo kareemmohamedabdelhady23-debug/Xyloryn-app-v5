@@ -12,8 +12,8 @@ android {
         applicationId = "com.xyloryn.owner"
         minSdk = 26
         targetSdk = 35
-        versionCode = 659
-        versionName = "6.5.9"
+        versionCode = 661
+        versionName = "6.6.1"
 
         vectorDrawables {
             useSupportLibrary = true

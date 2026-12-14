@@ -16,6 +16,7 @@ import androidx.compose.ui.res.painterResource
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.asImageBitmap
 import com.xyloryn.owner.model.RemoteWallpaper
+import com.xyloryn.owner.notifications.MqttConnState
 import com.xyloryn.owner.R
 import com.xyloryn.owner.model.LinkedAuthProvider
 import com.xyloryn.owner.security.SecurityAuditReport
@@ -143,6 +144,11 @@ fun SettingsScreen(
     onSelectAppWallpaper: (String) -> Unit,
     onSyncRemoteWallpapers: () -> Unit,
     onCheckExternalOta: (String) -> Unit,
+    mqttState: MqttConnState = MqttConnState.DISCONNECTED,
+    mqttBroker: String = "broker.hivemq.com",
+    lastPingMs: Int? = null,
+    onPingCar: () -> Unit = {},
+    onTestMessageSound: () -> Unit = {},
     onRunSecurityAudit: () -> Unit,
     contentPadding: PaddingValues
 ) {
@@ -634,6 +640,44 @@ fun SettingsScreen(
                         Text(if (isAr) "حفظ الكود" else "Save Code", color = Color.White, fontSize = 12.sp)
                     }
                 }
+                val (mqttDotColor, mqttLabel) = when (mqttState) {
+                    MqttConnState.CONNECTED -> Color(0xFF22C55E) to (if (isAr) "متصل بـ $mqttBroker ✓" else "Connected: $mqttBroker ✓")
+                    MqttConnState.CONNECTING -> Color(0xFFF59E0B) to (if (isAr) "جاري الاتصال بـ $mqttBroker…" else "Connecting to $mqttBroker…")
+                    MqttConnState.ERROR -> Color(0xFFEF4444) to (if (isAr) "تعذر الاتصال بـ $mqttBroker" else "Connection error ($mqttBroker)")
+                    MqttConnState.DISCONNECTED -> Color(0xFF94A3B8) to (if (isAr) "غير متصل" else "Disconnected")
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.glassSurface.copy(alpha = 0.6f))
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(mqttDotColor)
+                        )
+                        Column {
+                            Text(text = mqttLabel, color = colors.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            if (lastPingMs != null) {
+                                Text(text = "Ping: ${lastPingMs} ms", color = Color(0xFF22C55E), fontSize = 10.sp)
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(onClick = onTestMessageSound) {
+                            Text(if (isAr) "🔊 النغمة" else "🔊 Chime", color = colors.accent, fontSize = 11.sp)
+                        }
+                        TextButton(onClick = onPingCar) {
+                            Text(if (isAr) "📡 Ping" else "📡 Ping", color = colors.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
             }
         }
 
@@ -1029,6 +1073,10 @@ fun SettingsScreen(
                 }
 
                 val wallpapers = listOf(
+                    Triple("wp_alpine_golden", if (isArSettings) "جبال الألب الذهبية" else "Alpine Golden Pass", R.drawable.wp_alpine_golden),
+                    Triple("wp_coastal_sunset", if (isArSettings) "طريق الساحل والغروب" else "Coastal Cliff Sunset", R.drawable.wp_coastal_sunset),
+                    Triple("wp_forest_mist", if (isArSettings) "غابة الضباب الليلية" else "Misty Pine Forest", R.drawable.wp_forest_mist),
+                    Triple("wp_desert_stars", if (isArSettings) "الصحراء تحت النجوم" else "Desert Starlight", R.drawable.wp_desert_stars),
                     Triple("top_transparent", if (isArSettings) "سقف شفاف" else "Transparent Top", R.drawable.car_top_transparent),
                     Triple("front", if (isArSettings) "الواجهة الأمامية" else "Front Hyper", R.drawable.car_front),
                     Triple("angle1", if (isArSettings) "زاوية ٤٥°" else "Studio 45°", R.drawable.car_angle_45_1),
@@ -1185,7 +1233,7 @@ fun SettingsScreen(
             }
         }
 
-        // External OTA Update Checker (v6.5.9)
+        // External OTA Update Checker (v6.6.1)
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
