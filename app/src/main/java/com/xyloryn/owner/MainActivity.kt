@@ -266,30 +266,30 @@ class MainActivity : FragmentActivity() {
                                             verticalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
                                             Text(
-                                                text = "WELCOME TO v6.6.1",
+                                                text = "WELCOME TO v6.6.7",
                                                 color = colors.accent,
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 letterSpacing = 1.6.sp
                                             )
                                             Text(
-                                                text = if (isAr) "أهلاً بك في تحديث XYLORYN v6.6.1" else "What's New in XYLORYN v6.6.1",
+                                                text = if (isAr) "أهلاً بك في تحديث XYLORYN v6.6.7" else "What's New in XYLORYN v6.6.7",
                                                 color = colors.textPrimary,
                                                 fontSize = 18.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
                                             val highlights = if (isAr) listOf(
-                                                "• ربط فوري ثنائي الاتجاه عبر MQTT TLS + مؤشر اتصال وPing حي",
-                                                "• خلفيات طبيعية احترافية لسيارة XYLORYN في الجبال والبحر والصحراء",
-                                                "• نغمة رسائل وطوارئ فخمة مخصصة للتطبيق",
-                                                "• نافذة تحديث منبثقة فورية في منتصف الشاشة عند وصول تحديث",
-                                                "• تحكم بألوان الإضاءة المحيطة RGB + دوسة بنزين Rev تفاعلية + تشغيل بالضغط المطوّل + موجة صوتية للذكاء الاصطناعي"
+                                                "• واجهة رئيسية جديدة: أزرار دائرية للقفل والتشغيل وبطاقة حالة السيارة الفورية",
+                                                "• شاشة حالة المركبة التفاعلية من الأعلى مع تبديل مباشر لضغط الإطارات TPMS",
+                                                "• استوديو التحكم بالمناخ والشنطة من منظور السقف الشفاف",
+                                                "• مساعد XYLORYN AI بتصميم Bento جديد مع زر التحدث الصوتي السريع",
+                                                "• إعدادات One UI أنيقة مع شريط بحث فوري وتصفية الأقسام"
                                             ) else listOf(
-                                                "• Instant Two-Way MQTT TLS Bridge + Live Connection & Ping",
-                                                "• Scenic Automotive Wallpapers in Alps, Coast, Forest & Desert",
-                                                "• Custom Luxury Message & Alert Chime Audio",
-                                                "• Centered Instant 'New Update Is Available' OTA Popup",
-                                                "• Live Ambient RGB Color Studio, Interactive 3-Rotor Rev, Hold-to-Start Haptics & AI Voice Waveform"
+                                                "• Redesigned Home Hub: Circular Lock/Start controls & Vehicle Health card",
+                                                "• Interactive Top-Down Vehicle Status Diagram with live TPMS toggle",
+                                                "• Cabin Climate & Trunk Studio with 22° dial and instant A/C control",
+                                                "• New Bento XYLORYN AI Assistant with Let's Talk voice launcher",
+                                                "• Clean One UI Settings with live search bar and grouped colorful icons"
                                             )
                                             highlights.forEach { line ->
                                                 Text(text = line, color = colors.textSecondary, fontSize = 12.sp, lineHeight = 18.sp)
@@ -433,7 +433,8 @@ class MainActivity : FragmentActivity() {
                                                     onSendMessage = viewModel::sendAiMessage,
                                                     onAddKnowledge = viewModel::addKnowledgeEntry,
                                                     onDeleteKnowledge = viewModel::deleteKnowledgeEntry,
-                                                    contentPadding = innerPadding
+                                                    contentPadding = innerPadding,
+                                                    ownerName = uiState.ownerName
                                                 )
                                             }
                                         }

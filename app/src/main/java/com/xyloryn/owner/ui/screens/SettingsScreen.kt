@@ -47,6 +47,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Edit
@@ -217,18 +222,98 @@ fun SettingsScreen(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Column(modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)) {
-            Text(
-                text = s.settingsTitle,
-                color = colors.textPrimary,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.ExtraBold
+        var settingsSearch by remember { mutableStateOf("") }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Text(
+                    text = s.settingsTitle,
+                    color = colors.textPrimary,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Text(
+                    text = if (isArSettings) "إعدادات XYLORYN والنظام • v6.6.7" else "XYLORYN System Preferences • v6.6.7",
+                    color = colors.textSecondary,
+                    fontSize = 12.sp
+                )
+            }
+        }
+
+        OutlinedTextField(
+            value = settingsSearch,
+            onValueChange = { settingsSearch = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = {
+                Text(
+                    text = if (isArSettings) "ابحث في الإعدادات (مثلاً: MQTT، اللغة، البصمة...)" else "Search settings (e.g. MQTT, Theme, Security...)",
+                    color = colors.textSecondary,
+                    fontSize = 12.sp
+                )
+            },
+            leadingIcon = {
+                Icon(Icons.Rounded.Search, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
+            },
+            trailingIcon = {
+                if (settingsSearch.isNotBlank()) {
+                    TextButton(onClick = { settingsSearch = "" }) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = colors.textSecondary, modifier = Modifier.size(16.dp))
+                    }
+                }
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(20.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = colors.accent,
+                unfocusedBorderColor = colors.glassBorder,
+                focusedTextColor = colors.textPrimary,
+                unfocusedTextColor = colors.textPrimary,
+                focusedContainerColor = colors.glassSurface,
+                unfocusedContainerColor = colors.glassSurface
             )
-            Text(
-                text = if (isArSettings) "إعدادات المالك والنظام" else "Owner & System Preferences",
-                color = colors.textSecondary,
-                fontSize = 12.sp
-            )
+        )
+
+        if (settingsSearch.isBlank()) {
+            LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    OneUiOverviewRow(
+                        icon = Icons.Rounded.Wifi,
+                        iconBg = Color(0xFF2563EB),
+                        title = if (isArSettings) "الاتصالات والمزامنة" else "Connections & Sync",
+                        subtitle = if (isArSettings) "MQTT • التحكم عن بُعد • التنبيهات" else "MQTT • Web Remote • Alerts",
+                        onClick = { settingsSearch = "MQTT" }
+                    )
+                    HorizontalDivider(color = colors.subtleDivider, modifier = Modifier.padding(start = 48.dp))
+                    OneUiOverviewRow(
+                        icon = Icons.Rounded.Palette,
+                        iconBg = Color(0xFF8B5CF6),
+                        title = if (isArSettings) "المظهر والخلفيات" else "Display & Wallpapers",
+                        subtitle = if (isArSettings) "الوضع الداكن • الألوان • خلفيات XYLORYN" else "Appearance • Accent • Wallpapers",
+                        onClick = { settingsSearch = "Theme" }
+                    )
+                    HorizontalDivider(color = colors.subtleDivider, modifier = Modifier.padding(start = 48.dp))
+                    OneUiOverviewRow(
+                        icon = Icons.Rounded.Security,
+                        iconBg = Color(0xFF10B981),
+                        title = if (isArSettings) "الأمان والتحديثات" else "Security & OTA",
+                        subtitle = if (isArSettings) "البصمة • رمز الدخول • تحديث v6.6.7" else "Biometrics • Passcode • v6.6.7 OTA",
+                        onClick = { settingsSearch = "Security" }
+                    )
+                    HorizontalDivider(color = colors.subtleDivider, modifier = Modifier.padding(start = 48.dp))
+                    OneUiOverviewRow(
+                        icon = Icons.Rounded.Language,
+                        iconBg = Color(0xFFE11D48),
+                        title = if (isArSettings) "اللغة والهوية" else "Language & Identity",
+                        subtitle = if (isArSettings) "٧ لغات • حساب المالك • XYLORYN PAY" else "7 Languages • Owner • XYLORYN PAY",
+                        onClick = { settingsSearch = "Language" }
+                    )
+                }
+            }
         }
 
         OneUiSectionHeader(
@@ -1329,5 +1414,53 @@ private fun OneUiSectionHeader(
             color = colors.textSecondary,
             fontSize = 11.sp
         )
+    }
+}
+
+@Composable
+private fun OneUiOverviewRow(
+    icon: ImageVector,
+    iconBg: Color,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    val colors = LocalXylorynColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(iconBg),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = colors.textPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = subtitle,
+                color = colors.textSecondary,
+                fontSize = 11.sp
+            )
+        }
     }
 }

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -12,8 +13,11 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,29 +26,32 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Storage
@@ -75,6 +82,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xyloryn.owner.i18n.LocalStrings
@@ -95,12 +103,14 @@ fun AiScreen(
     onSendMessage: (String) -> Unit,
     onAddKnowledge: (String, String, String) -> Unit,
     onDeleteKnowledge: (Long) -> Unit,
-    contentPadding: PaddingValues
+    contentPadding: PaddingValues,
+    ownerName: String = "Kareem"
 ) {
     val s = LocalStrings.current
     val colors = LocalXylorynColors.current
     var inputText by remember { mutableStateOf("") }
     var showDbDialog by remember { mutableStateOf(false) }
+    var showBentoHub by remember { mutableStateOf(true) }
     val listState = rememberLazyListState()
     val isAr = language == AppLanguage.AR
 
@@ -116,6 +126,15 @@ fun AiScreen(
                 onSendMessage(spoken)
             }
         }
+    }
+
+    fun launchVoiceInput() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (isAr) "ar-EG" else "en-US")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, if (isAr) "قل أمرك لـ XYLORYN AI..." else "Speak your XYLORYN AI command...")
+        }
+        runCatching { voiceLauncher.launch(intent) }
     }
 
     LaunchedEffect(messages.size, isThinking) {
@@ -145,76 +164,235 @@ fun AiScreen(
             .statusBarsPadding()
             .padding(bottom = bottomPad)
     ) {
-        // Header + Agent Mode & Knowledge DB Pills
-        Column(
+        // Personal Greeting Header (inspired by Hey <Owner> reference)
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Rounded.AutoAwesome,
-                    contentDescription = null,
-                    tint = colors.accent,
-                    modifier = Modifier.size(22.dp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (isAr) "أهلاً $ownerName" else "Hey $ownerName",
+                    color = colors.textPrimary,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                Column {
-                    Text(
-                        text = s.aiTitle,
-                        color = colors.textPrimary,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(if (hasCloudKey) Color(0xFF10B981) else colors.accent)
                     )
                     Text(
-                        text = s.aiSubtitle,
+                        text = if (hasCloudKey) {
+                            if (isAr) "XYLORYN AI • متصل بـ Gemini" else "XYLORYN AI • Online"
+                        } else {
+                            if (isAr) "XYLORYN AI • الوكيل المحلي" else "XYLORYN AI • Local Agent"
+                        },
                         color = colors.textSecondary,
                         fontSize = 12.sp
                     )
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+            LiquidGlassPill(
+                selected = showBentoHub,
+                onClick = { showBentoHub = !showBentoHub }
             ) {
-                LiquidGlassPill(selected = hasCloudKey) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
                     Text(
-                        text = when {
-                            hasCloudKey && isAr -> "Gemini AI Agent • متصل"
-                            hasCloudKey -> "Gemini AI Agent • Live"
-                            isAr -> "وكيل محلي • قاعدة المعرفة"
-                            else -> "Local Agent • Knowledge DB"
-                        },
-                        color = colors.accent,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
+                        text = if (showBentoHub) (if (isAr) "إخفاء الأدوات" else "Tools") else (if (isAr) "الأدوات" else "Tools"),
+                        color = colors.textPrimary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
+            }
+        }
 
-                LiquidGlassPill(onClick = { showDbDialog = true }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Storage,
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(12.dp)
+        // Bento Quick-Action Grid (inspired by AI Assistant reference)
+        AnimatedVisibility(visible = showBentoHub) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(152.dp)
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Left Tall Card: Let's Talk Voice Orb
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    colors.accent.copy(alpha = 0.35f),
+                                    colors.glassElevated
+                                )
+                            )
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        .border(BorderStroke(1.dp, colors.glassBorder), RoundedCornerShape(22.dp))
+                        .clickable { launchVoiceInput() }
+                        .padding(12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.radialGradient(
+                                        listOf(Color.White.copy(alpha = 0.85f), colors.accent)
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Mic,
+                                contentDescription = null,
+                                tint = Color(0xFF0A0D13),
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                         Text(
-                            text = if (isAr) "قاعدة البيانات (${knowledgeEntries.size})" else "Knowledge DB (${knowledgeEntries.size})",
+                            text = if (isAr) "تحدث مع مساعد سيارتك" else "Control via Voice",
                             color = colors.textPrimary,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.White)
+                                .padding(vertical = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (isAr) "تحدث الآن" else "Let's Talk",
+                                color = Color(0xFF0A0D13),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                // Right Stacked 2 Bento Cards
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(colors.glassElevated)
+                            .border(BorderStroke(1.dp, colors.glassBorder), RoundedCornerShape(20.dp))
+                            .clickable { onSendMessage(s.aiQuickSpecs) }
+                            .padding(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ChatBubbleOutline,
+                                    contentDescription = null,
+                                    tint = colors.accent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = if (isAr) "اسأل عن المواصفات" else "Vehicle Specs",
+                                    color = colors.textPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = null,
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(colors.glassElevated)
+                            .border(BorderStroke(1.dp, colors.glassBorder), RoundedCornerShape(20.dp))
+                            .clickable { showDbDialog = true }
+                            .padding(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Storage,
+                                    contentDescription = null,
+                                    tint = colors.accent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = if (isAr) "قاعدة المعرفة (${knowledgeEntries.size})" else "Knowledge DB (${knowledgeEntries.size})",
+                                    color = colors.textPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = null,
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
             }
         }
 
-        // Quick Prompt Chips
+        // Quick Prompt Pills
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -223,7 +401,6 @@ fun AiScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             listOf(
-                s.aiQuickSpecs,
                 s.aiQuickSystems,
                 s.aiQuickNav,
                 s.aiQuickNotif
@@ -232,7 +409,7 @@ fun AiScreen(
                     Text(
                         text = prompt,
                         color = colors.textPrimary,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -245,7 +422,7 @@ fun AiScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(messages, key = { it.id }) { msg ->
@@ -262,12 +439,7 @@ fun AiScreen(
                                 .padding(horizontal = 14.dp, vertical = 10.dp)
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(
-                                    text = msg.text,
-                                    color = Color.White,
-                                    fontSize = 13.sp,
-                                    lineHeight = 19.sp
-                                )
+                                Text(msg.text, color = Color.White, fontSize = 13.sp, lineHeight = 19.sp)
                                 Text(
                                     text = msg.timestampLabel,
                                     color = Color.White.copy(alpha = 0.72f),
@@ -286,28 +458,13 @@ fun AiScreen(
                                 if (!msg.actionLabel.isNullOrBlank()) {
                                     LiquidGlassPill(selected = true) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Bolt,
-                                                contentDescription = null,
-                                                tint = colors.accent,
-                                                modifier = Modifier.size(12.dp)
-                                            )
+                                            Icon(Icons.Rounded.Bolt, contentDescription = null, tint = colors.accent, modifier = Modifier.size(12.dp))
                                             Spacer(modifier = Modifier.width(4.dp))
-                                            Text(
-                                                text = msg.actionLabel,
-                                                color = colors.accent,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
+                                            Text(msg.actionLabel, color = colors.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
-                                Text(
-                                    text = msg.text,
-                                    color = colors.textPrimary,
-                                    fontSize = 13.sp,
-                                    lineHeight = 19.sp
-                                )
+                                Text(msg.text, color = colors.textPrimary, fontSize = 13.sp, lineHeight = 19.sp)
                                 Text(
                                     text = msg.timestampLabel,
                                     color = colors.textSecondary,
@@ -322,10 +479,7 @@ fun AiScreen(
 
             if (isThinking) {
                 item(key = "ai_thinking") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Start
-                    ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
                         LiquidGlassCard(
                             modifier = Modifier.widthIn(max = 240.dp),
                             shape = RoundedCornerShape(20.dp, 20.dp, 20.dp, 4.dp),
@@ -350,7 +504,7 @@ fun AiScreen(
             }
         }
 
-        // Input Bar with Voice Command Mic + Send
+        // Input Bar (inspired by reference)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -363,11 +517,17 @@ fun AiScreen(
                 onValueChange = { inputText = it },
                 modifier = Modifier.weight(1f),
                 placeholder = {
-                    Text(
-                        text = s.aiInputHint,
-                        color = colors.textSecondary,
-                        fontSize = 13.sp
-                    )
+                    Text(s.aiInputHint, color = colors.textSecondary, fontSize = 13.sp)
+                },
+                trailingIcon = {
+                    IconButton(onClick = { launchVoiceInput() }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Mic,
+                            contentDescription = "Voice Command",
+                            tint = colors.accent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 },
                 singleLine = true,
                 shape = RoundedCornerShape(24.dp),
@@ -390,47 +550,6 @@ fun AiScreen(
                 )
             )
 
-            val waveTrans = rememberInfiniteTransition(label = "voiceWave")
-            val bar1 by waveTrans.animateFloat(0.3f, 1f, infiniteRepeatable(tween(420), RepeatMode.Reverse), label = "w1")
-            val bar2 by waveTrans.animateFloat(0.9f, 0.25f, infiniteRepeatable(tween(360), RepeatMode.Reverse), label = "w2")
-            val bar3 by waveTrans.animateFloat(0.4f, 0.95f, infiniteRepeatable(tween(500), RepeatMode.Reverse), label = "w3")
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.padding(end = 2.dp)
-            ) {
-                listOf(bar1, bar2, bar3).forEach { ratio ->
-                    Box(
-                        modifier = Modifier
-                            .width(3.dp)
-                            .height((8f + (if (isThinking) ratio * 14f else ratio * 6f)).dp)
-                            .clip(CircleShape)
-                            .background(colors.accent.copy(alpha = if (isThinking) 0.95f else 0.45f))
-                    )
-                }
-            }
-            IconButton(
-                onClick = {
-                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (isAr) "ar-EG" else "en-US")
-                        putExtra(RecognizerIntent.EXTRA_PROMPT, if (isAr) "قل أمرك لـ XYLORYN..." else "Speak your XYLORYN command...")
-                    }
-                    runCatching { voiceLauncher.launch(intent) }
-                },
-                colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = colors.glassElevated,
-                    contentColor = colors.accent
-                ),
-                modifier = Modifier.size(46.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Mic,
-                    contentDescription = "Voice Command",
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
             IconButton(
                 onClick = {
                     if (inputText.isNotBlank() && !isThinking) {
@@ -442,7 +561,9 @@ fun AiScreen(
                     containerColor = colors.accent,
                     contentColor = Color.White
                 ),
-                modifier = Modifier.size(46.dp)
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(16.dp))
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.Send,
@@ -499,20 +620,8 @@ private fun GlowingXThinkingMark(accent: Color) {
             val xBrush = Brush.linearGradient(
                 colors = listOf(Color(0xFFF6D365), accent, Color.White.copy(alpha = glowAlpha))
             )
-            drawLine(
-                brush = xBrush,
-                start = Offset(pad, pad),
-                end = Offset(w - pad, h - pad),
-                strokeWidth = strokeW,
-                cap = StrokeCap.Round
-            )
-            drawLine(
-                brush = xBrush,
-                start = Offset(w - pad, pad),
-                end = Offset(pad, h - pad),
-                strokeWidth = strokeW,
-                cap = StrokeCap.Round
-            )
+            drawLine(xBrush, Offset(pad, pad), Offset(w - pad, h - pad), strokeW, StrokeCap.Round)
+            drawLine(xBrush, Offset(w - pad, pad), Offset(pad, h - pad), strokeW, StrokeCap.Round)
         }
     }
 }
@@ -583,46 +692,23 @@ private fun KnowledgeDbDialog(
                 }
 
                 LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 220.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(entries, key = { it.id }) { entry ->
-                        LiquidGlassCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentPadding = 10.dp
-                        ) {
+                        LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 10.dp) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.Top
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "[${entry.category}] ${entry.title}",
-                                        color = colors.accent,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = entry.content,
-                                        color = colors.textPrimary,
-                                        fontSize = 11.sp,
-                                        lineHeight = 15.sp
-                                    )
+                                    Text("[${entry.category}] ${entry.title}", color = colors.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text(entry.content, color = colors.textPrimary, fontSize = 11.sp, lineHeight = 15.sp)
                                 }
                                 if (!entry.isBuiltIn) {
-                                    IconButton(
-                                        onClick = { onDelete(entry.id) },
-                                        modifier = Modifier.size(28.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Delete,
-                                            contentDescription = "Delete",
-                                            tint = colors.textSecondary,
-                                            modifier = Modifier.size(16.dp)
-                                        )
+                                    IconButton(onClick = { onDelete(entry.id) }, modifier = Modifier.size(28.dp)) {
+                                        Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = colors.textSecondary, modifier = Modifier.size(16.dp))
                                     }
                                 }
                             }
