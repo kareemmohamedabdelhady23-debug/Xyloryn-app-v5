@@ -37,8 +37,13 @@ import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import com.xyloryn.owner.notifications.XylorynSoundPlayer
+import com.xyloryn.owner.notifications.XylorynSoundPlayerDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,6 +59,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import android.content.Context
+import android.media.AudioManager
+import android.view.KeyEvent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -121,8 +130,19 @@ fun ControlsScreen(
     val isAr = language == AppLanguage.AR
     val haptic = LocalHapticFeedback.current
 
+    val context = LocalContext.current
+    val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
     var selectedSubTab by remember { mutableStateOf(ControlSubTab.DOORS) }
-    var isMusicPlaying by remember { mutableStateOf(true) }
+    var isMusicPlaying by remember { mutableStateOf(audioManager?.isMusicActive == true) }
+    val maxVol = remember { (audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 15).coerceAtLeast(1) }
+    var mediaVolume by remember {
+        mutableStateOf((audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 8).toFloat() / maxVol.toFloat())
+    }
+
+    fun dispatchMediaKey(keyCode: Int) {
+        audioManager?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+        audioManager?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+    }
     var trackIndex by remember { mutableIntStateOf(0) }
     val tracks = listOf(
         "XYLORYN Drive Mix" to "Supercar Cabin Audio",
@@ -221,6 +241,25 @@ fun ControlsScreen(
                                         )
                                     )
                                 )
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colors.glassSurface)
+                            .border(1.dp, colors.glassBorder, RoundedCornerShape(14.dp))
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val doorTxt = if (status.doorsLocked) (if (isAr) "الأبواب مقفولة" else "Doors Locked") else (if (isAr) "الأبواب مفتوحة" else "Doors Open")
+                        val winTxt = if (status.windowsSealed) (if (isAr) "النوافذ مغلقة" else "Windows Closed") else (if (isAr) "نافذة مفتوحة" else "Window Open")
+                        val trunkTxt = if (status.trunkOpen) (if (isAr) "الشنطة مفتوحة" else "Trunk Open") else (if (isAr) "الشنطة مغلقة" else "Trunk Closed")
+                        Text(
+                            text = "$doorTxt  •  $winTxt  •  $trunkTxt",
+                            color = if (status.doorsLocked && status.windowsSealed && !status.trunkOpen) colors.textSecondary else colors.accent,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium
                         )
                     }
                 }
@@ -366,9 +405,14 @@ fun ControlsScreen(
                                 onClick = onToggleTrunk
                             )
                             RemoteCircleButton(
-                                icon = Icons.Rounded.Shield,
-                                active = sentryMode,
-                                onClick = onToggleSentryMode
+                                icon = Icons.Rounded.Campaign,
+                                active = false,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    XylorynSoundPlayer.playAlertChime(context)
+                                    onSetHeadlights(true)
+                                    onTriggerAlarmTest()
+                                }
                             )
                             RemoteCircleButton(
                                 icon = Icons.Rounded.Lightbulb,
@@ -431,6 +475,7 @@ fun ControlsScreen(
                                         .clip(CircleShape)
                                         .background(colors.glassElevated)
                                         .clickable {
+                                            dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
                                             trackIndex = (trackIndex - 1 + tracks.size) % tracks.size
                                         },
                                     contentAlignment = Alignment.Center
@@ -442,7 +487,10 @@ fun ControlsScreen(
                                         .size(38.dp)
                                         .clip(CircleShape)
                                         .background(colors.accent)
-                                        .clickable { isMusicPlaying = !isMusicPlaying },
+                                        .clickable {
+                                            dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                                            isMusicPlaying = !isMusicPlaying
+                                        },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -458,11 +506,77 @@ fun ControlsScreen(
                                         .clip(CircleShape)
                                         .background(colors.glassElevated)
                                         .clickable {
+                                            dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
                                             trackIndex = (trackIndex + 1) % tracks.size
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(Icons.Rounded.FastForward, null, tint = colors.textPrimary, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.VolumeUp,
+                                contentDescription = "Volume",
+                                tint = colors.accent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Slider(
+                                value = mediaVolume,
+                                onValueChange = { v ->
+                                    mediaVolume = v
+                                    audioManager?.setStreamVolume(
+                                        AudioManager.STREAM_MUSIC,
+                                        (v * maxVol).toInt().coerceIn(0, maxVol),
+                                        0
+                                    )
+                                },
+                                colors = SliderDefaults.colors(
+                                    thumbColor = colors.accent,
+                                    activeTrackColor = colors.accent,
+                                    inactiveTrackColor = colors.glassElevated
+                                ),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+
+                // Compact Recent Activity Card (real car app style)
+                if (securityLogs.isNotEmpty()) {
+                    LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = if (isAr) "النشاط الأخير" else "Recent Activity",
+                                color = colors.textPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            securityLogs.take(3).forEachIndexed { idx, log ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "• ${log.title}",
+                                        color = if (log.isAlert) colors.accent else colors.textSecondary,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = log.timestamp,
+                                        color = colors.textSecondary.copy(alpha = 0.7f),
+                                        fontSize = 10.sp
+                                    )
+                                }
+                                if (idx < securityLogs.take(3).lastIndex) {
+                                    HorizontalDivider(color = colors.glassBorder)
                                 }
                             }
                         }
