@@ -305,7 +305,7 @@ fun MapScreen(
                                     val first = presets.first()
                                     onSavePlan(
                                         plan.copy(
-                                            destinationName = first.name,
+                                            destinationName = if (isAr) first.nameAr else first.nameEn,
                                             distanceKm = first.distanceKm,
                                             etaMin = first.etaMin
                                         )
@@ -350,7 +350,7 @@ fun MapScreen(
                                 .clickable {
                                     onSavePlan(
                                         plan.copy(
-                                            destinationName = preset.name,
+                                            destinationName = if (isAr) preset.nameAr else preset.nameEn,
                                             distanceKm = preset.distanceKm,
                                             etaMin = preset.etaMin,
                                             endX = preset.endX,
@@ -362,7 +362,7 @@ fun MapScreen(
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(preset.name, color = colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(if (isAr) preset.nameAr else preset.nameEn, color = colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             Text("${preset.etaMin} min", color = colors.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
