@@ -129,11 +129,7 @@ class MainActivity : FragmentActivity() {
                     }
 
                     when {
-                        uiState.showSplash -> {
-                            SplashScreen(onFinished = viewModel::finishSplash)
-                        }
-
-                        uiState.biometricEnabled && !uiState.isUnlocked -> {
+                        !uiState.isUnlocked -> {
                             BiometricLockScreen(
                                 language = uiState.language,
                                 appPasscode = uiState.appPasscode,
@@ -299,15 +295,7 @@ class MainActivity : FragmentActivity() {
                                 }
                             ) { innerPadding ->
                                 Box(modifier = Modifier.fillMaxSize()) {
-                                AnimatedContent(
-                                    targetState = uiState.activeTab,
-                                    transitionSpec = {
-                                        (fadeIn(tween(240)) + scaleIn(initialScale = 0.97f, animationSpec = tween(240)))
-                                            .togetherWith(fadeOut(tween(180)))
-                                    },
-                                    label = "tabTransition"
-                                ) { tab ->
-                                    when (tab) {
+                                    when (uiState.activeTab) {
                                         BottomTab.HOME -> HomeScreen(
                                             ownerName = uiState.ownerName,
                                             status = uiState.vehicleStatus,
@@ -483,7 +471,6 @@ class MainActivity : FragmentActivity() {
                                             contentPadding = innerPadding
                                         )
                                     }
-                                }
                                 }
                             }
                         }

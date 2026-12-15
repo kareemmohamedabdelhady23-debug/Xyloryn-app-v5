@@ -28,6 +28,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -163,7 +165,7 @@ fun SettingsScreen(
     val clipboard = LocalClipboardManager.current
     val isAr = language == AppLanguage.AR
 
-    var selectedTabIndex by remember { mutableIntStateOf(0) }
+    var selectedTabIndex by remember { mutableStateOf<Int?>(null) }
     var settingsSearch by remember { mutableStateOf("") }
 
     var showEditAccount by remember { mutableStateOf(false) }
@@ -216,7 +218,6 @@ fun SettingsScreen(
     }
 
     val tabs = SettingsTab.entries
-    val currentTab = tabs[selectedTabIndex]
 
     Column(
         modifier = Modifier
@@ -293,53 +294,106 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
-        // 6 Organized Settings Tabs
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            tabs.forEachIndexed { idx, tab ->
-                val isSelected = idx == selectedTabIndex
-                val label = if (isAr) tab.titleAr else tab.titleEn
-                val matchesSearch = settingsSearch.isBlank() ||
-                    tab.titleEn.contains(settingsSearch, ignoreCase = true) ||
-                    tab.titleAr.contains(settingsSearch, ignoreCase = true)
-                if (matchesSearch) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (isSelected) colors.accent else colors.glassSurface)
-                            .border(
-                                1.dp,
-                                if (isSelected) colors.accent else colors.glassBorder,
-                                RoundedCornerShape(14.dp)
+        // Vertical Real Settings List OR Selected Section Detail
+        if (selectedTabIndex == null) {
+            LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 8.dp) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    val filteredTabs = tabs.mapIndexed { idx, tab -> idx to tab }.filter { (_, tab) ->
+                        settingsSearch.isBlank() ||
+                            tab.titleEn.contains(settingsSearch, ignoreCase = true) ||
+                            tab.titleAr.contains(settingsSearch, ignoreCase = true)
+                    }
+                    filteredTabs.forEachIndexed { pos, (idx, tab) ->
+                        val label = if (isAr) tab.titleAr else tab.titleEn
+                        val subtitle = when (tab) {
+                            SettingsTab.ACCOUNT_API -> if (isAr) "الملف الشخصي، الحسابات، ومفتاح API" else "Owner profile, linked accounts & Gemini API"
+                            SettingsTab.LANGUAGE -> language.nativeLabel
+                            SettingsTab.SECURITY -> if (isAr) "درع الحماية، البصمة، وقفل التطبيق" else "Security Shield, Biometric Launch & Passcode"
+                            SettingsTab.NOTIFICATIONS -> if (isAr) "المزامنة السحابية والتحكم عن بُعد" else "Cloud sync, Web Remote & MQTT alerts"
+                            SettingsTab.ABOUT_US -> "XYLORYN SUPER EDITION SP • v6.6.9"
+                            SettingsTab.CONTACT_US -> "support@xyloryn.com"
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { selectedTabIndex = idx }
+                                .padding(horizontal = 12.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(colors.accent.copy(alpha = 0.16f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = tab.icon,
+                                    contentDescription = null,
+                                    tint = colors.accent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = label,
+                                    color = colors.textPrimary,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = subtitle,
+                                    color = colors.textSecondary,
+                                    fontSize = 11.sp
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = null,
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(20.dp)
                             )
-                            .clickable { selectedTabIndex = idx }
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = null,
-                            tint = if (isSelected) Color(0xFF1A1D24) else colors.accent,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "${idx + 1}. $label",
-                            color = if (isSelected) Color(0xFF1A1D24) else colors.textPrimary,
-                            fontSize = 12.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                        )
+                        }
+                        if (pos < filteredTabs.lastIndex) {
+                            HorizontalDivider(
+                                color = colors.glassBorder,
+                                modifier = Modifier.padding(horizontal = 12.dp)
+                            )
+                        }
                     }
                 }
             }
-        }
+        } else {
+            val activeTab = tabs[selectedTabIndex!!]
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colors.glassSurface)
+                    .border(1.dp, colors.glassBorder, RoundedCornerShape(14.dp))
+                    .clickable { selectedTabIndex = null }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Back",
+                    tint = colors.accent,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (isAr) "الإعدادات / ${activeTab.titleAr}" else "Settings / ${activeTab.titleEn}",
+                    color = colors.textPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
 
         // Active Tab Content
-        when (currentTab) {
+        when (activeTab) {
             SettingsTab.ACCOUNT_API -> {
                 // Owner Profile Card
                 LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -1134,6 +1188,7 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
         }
     }
 

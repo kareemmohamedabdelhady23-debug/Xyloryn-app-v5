@@ -1,12 +1,9 @@
 package com.xyloryn.owner.ui.screens
 
-import com.xyloryn.owner.features.controls.ui.components.ControlTiresSection
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,27 +23,26 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -55,23 +51,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xyloryn.owner.R
+import com.xyloryn.owner.features.controls.ui.components.ControlTiresSection
 import com.xyloryn.owner.i18n.LocalStrings
 import com.xyloryn.owner.i18n.formatLocalizedNumber
 import com.xyloryn.owner.model.AppLanguage
-import com.xyloryn.owner.model.NotificationSeverity
 import com.xyloryn.owner.model.OwnerNotification
 import com.xyloryn.owner.model.SecurityLogEntry
 import com.xyloryn.owner.model.TirePosition
@@ -79,6 +71,13 @@ import com.xyloryn.owner.model.VehicleStatusData
 import com.xyloryn.owner.ui.theme.LiquidGlassCard
 import com.xyloryn.owner.ui.theme.LiquidGlassPill
 import com.xyloryn.owner.ui.theme.LocalXylorynColors
+
+private enum class ControlSubTab(val titleEn: String, val titleAr: String) {
+    DOORS("Doors", "الأبواب"),
+    TIRES("Tires", "الإطارات"),
+    CLIMATE("Climate", "التكييف"),
+    LIGHTS("Lights", "الإضاءة")
+}
 
 @Composable
 fun ControlsScreen(
@@ -112,7 +111,7 @@ fun ControlsScreen(
     onDeleteNotification: (String) -> Unit,
     onClearNotifications: () -> Unit,
     onReinflateTire: (TirePosition) -> Unit,
-    ambientRgbHex: String = "#E11D48",
+    ambientRgbHex: String = "#E6C875",
     onSetAmbientRgb: (String) -> Unit = {},
     onSimulateTirePuncture: (TirePosition) -> Unit,
     contentPadding: PaddingValues
@@ -120,13 +119,16 @@ fun ControlsScreen(
     val s = LocalStrings.current
     val colors = LocalXylorynColors.current
     val isAr = language == AppLanguage.AR
-    var selectedNotif by remember { mutableStateOf<OwnerNotification?>(null) }
-    val uriHandler = LocalUriHandler.current
-    val clipboard = LocalClipboardManager.current
     val haptic = LocalHapticFeedback.current
-    var showValetUnlockDialog by remember { mutableStateOf(false) }
-    var valetPwdInput by remember { mutableStateOf("") }
-    var valetPwdError by remember { mutableStateOf(false) }
+
+    var selectedSubTab by remember { mutableStateOf(ControlSubTab.DOORS) }
+    var isMusicPlaying by remember { mutableStateOf(true) }
+    var trackIndex by remember { mutableIntStateOf(0) }
+    val tracks = listOf(
+        "XYLORYN Drive Mix" to "Supercar Cabin Audio",
+        "Midnight Telemetry" to "Spatial Studio",
+        "Gold Horizon" to "Hi-Res FLAC"
+    )
 
     val anyTirePunctured = status.tireFL.punctured ||
         status.tireFR.punctured ||
@@ -140,755 +142,506 @@ fun ControlsScreen(
             .statusBarsPadding()
             .padding(bottom = contentPadding.calculateBottomPadding())
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Header
+        // Top Sub-Tabs: Doors | Tires | Climate | Lights (inspired by reference)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            Column {
-                Text(
-                    text = s.controlsTitle,
-                    color = colors.textPrimary,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = s.vehicleModel,
-                    color = colors.textSecondary,
-                    fontSize = 12.sp
-                )
-            }
-            LiquidGlassPill(selected = status.doorsLocked, onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onToggleLock()
-            }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = if (status.doorsLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                        contentDescription = null,
-                        tint = if (status.doorsLocked) colors.accent else Color(0xFFF59E0B),
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
+            ControlSubTab.entries.forEach { tab ->
+                val isSelected = tab == selectedSubTab
+                Column(
+                    modifier = Modifier
+                        .clickable { selectedSubTab = tab }
+                        .padding(vertical = 6.dp, horizontal = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     Text(
-                        text = if (status.doorsLocked) (if (isAr) "مقفول" else "LOCKED") else (if (isAr) "مفتوح" else "OPEN"),
-                        color = colors.textPrimary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
+                        text = if (isAr) tab.titleAr else tab.titleEn,
+                        color = if (isSelected) colors.accent else colors.textSecondary,
+                        fontSize = 14.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                    )
+                    Spacer(modifier = Modifier.height(5.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(36.dp)
+                            .height(2.5.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(if (isSelected) colors.accent else Color.Transparent)
                     )
                 }
             }
         }
 
-        // Interactive Top-Down Cabin & Climate Studio (inspired by reference)
-        LiquidGlassCard(
-            modifier = Modifier.fillMaxWidth(),
-            highlightAccent = status.climateActive,
-            contentPadding = 16.dp
-        ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(190.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(colors.background),
-                    contentAlignment = Alignment.Center
+        when (selectedSubTab) {
+            ControlSubTab.DOORS -> {
+                // Hero Car + Fuel Percentage Header
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.car_side_1),
-                        contentDescription = "XYLORYN Supercar Studio",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                    Text(
+                        text = s.vehicleModel,
+                        color = colors.textSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = if (isAr) "الوقود: ${status.fuelPercent}%" else "Fuel: ${status.fuelPercent}%",
+                        color = Color(0xFF10B981),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold
                     )
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        colors.glassElevated.copy(alpha = 0.55f),
-                                        Color.Transparent,
-                                        colors.glassElevated.copy(alpha = 0.88f)
+                            .fillMaxWidth()
+                            .height(155.dp)
+                            .clip(RoundedCornerShape(18.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.car_side_1),
+                            contentDescription = "XYLORYN Supercar Side Profile",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            colors.background.copy(alpha = 0.55f),
+                                            Color.Transparent,
+                                            colors.background
+                                        )
                                     )
                                 )
-                            )
-                    )
+                        )
+                    }
+                }
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.BottomCenter)
-                            .padding(horizontal = 10.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        LiquidGlassPill(
-                            selected = status.doorsLocked,
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onToggleLock()
-                            }
+                // Segmented Fuel Card (10 vertical bars like reference)
+                LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = if (status.doorsLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                                    contentDescription = null,
-                                    tint = if (status.doorsLocked) Color(0xFF10B981) else colors.accent,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
+                            Column {
                                 Text(
-                                    text = if (status.doorsLocked) (if (isAr) "الأبواب مقفلة" else "Doors Locked") else (if (isAr) "الأبواب مفتوحة" else "Doors Open"),
-                                    color = Color.White,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold
+                                    text = if (isAr) "الوقود" else "Fuel",
+                                    color = colors.textPrimary,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (isAr) "${status.rangeKm} كم متبقي" else "${status.rangeKm} km remaining",
+                                    color = colors.textSecondary,
+                                    fontSize = 12.sp
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = "${status.fuelPercent}%",
+                                    color = colors.accent,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Text(
+                                    text = if (isAr) "خزان السوبر كار" else "Super Tank",
+                                    color = colors.textSecondary,
+                                    fontSize = 11.sp
                                 )
                             }
                         }
 
-                        LiquidGlassPill(
-                            selected = status.trunkOpen,
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onToggleTrunk()
+                        val filledBars = ((status.fuelPercent / 100f) * 10).toInt().coerceIn(0, 10)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            for (i in 0 until 10) {
+                                val isFilled = i < filledBars
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(42.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (isFilled) colors.accent else colors.glassElevated)
+                                )
                             }
+                        }
+                    }
+                }
+
+                // Remote Card: Power + Lock Pills & 4 Circular Buttons
+                LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (status.trunkOpen) (if (isAr) "إغلاق الشنطة" else "Close Trunk")
-                                else (if (isAr) "فتح الشنطة" else "Open Trunk"),
-                                color = if (status.trunkOpen) colors.accent else Color.White,
+                                text = if (isAr) "التحكم عن بُعد" else "Remote",
+                                color = colors.textPrimary,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (status.engineRunning) (if (isAr) "المحرك يعمل" else "Engine ON")
+                                else (if (isAr) "متوقف" else "Standby"),
+                                color = if (status.engineRunning) Color(0xFF10B981) else colors.textSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
-                    }
-                }
 
-                // Large Climate Temperature Dial (inspired by 21 [22°] 23 reference)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(colors.glassElevated)
-                            .clickable { onAdjustClimateTemp(-1) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Rounded.ChevronLeft, contentDescription = "Cooler", tint = colors.textSecondary)
-                    }
-
-                    Spacer(modifier = Modifier.width(14.dp))
-
-                    Text(
-                        text = "${formatLocalizedNumber((status.climateTempC - 1).coerceAtLeast(16), language)}",
-                        color = colors.textSecondary.copy(alpha = 0.55f),
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-
-                    Spacer(modifier = Modifier.width(18.dp))
-
-                    Text(
-                        text = "${formatLocalizedNumber(status.climateTempC, language)}°",
-                        color = colors.textPrimary,
-                        fontSize = 44.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Spacer(modifier = Modifier.width(18.dp))
-
-                    Text(
-                        text = "${formatLocalizedNumber((status.climateTempC + 1).coerceAtMost(30), language)}",
-                        color = colors.textSecondary.copy(alpha = 0.55f),
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-
-                    Spacer(modifier = Modifier.width(14.dp))
-
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(colors.glassElevated)
-                            .clickable { onAdjustClimateTemp(1) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = "Warmer", tint = colors.textSecondary)
-                    }
-                }
-
-                // Prominent Climate Power & Engine Start Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(26.dp))
-                            .background(
-                                if (status.climateActive) {
-                                    Brush.horizontalGradient(listOf(colors.accent, colors.accent.copy(alpha = 0.8f)))
-                                } else {
-                                    Brush.horizontalGradient(listOf(colors.glassElevated, colors.glassSurface))
-                                }
-                            )
-                            .border(1.dp, colors.glassBorder, RoundedCornerShape(26.dp))
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onToggleClimate()
-                            }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AcUnit,
-                            contentDescription = null,
-                            tint = if (status.climateActive) Color.White else colors.accent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (status.climateActive) (if (isAr) "التكييف يعمل" else "A/C On")
-                            else (if (isAr) "تشغيل التكييف" else "Start A/C"),
-                            color = if (status.climateActive) Color.White else colors.textPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(26.dp))
-                            .background(
-                                if (status.engineRunning) Color(0xFFD91E2A) else colors.glassElevated
-                            )
-                            .border(1.dp, colors.glassBorder, RoundedCornerShape(26.dp))
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onToggleEngine()
-                            }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.PowerSettingsNew,
-                            contentDescription = null,
-                            tint = if (status.engineRunning) Color.White else colors.textPrimary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (status.engineRunning) (if (isAr) "إيقاف المحرك" else "Stop Engine")
-                            else (if (isAr) "تشغيل المحرك" else "Start Engine"),
-                            color = if (status.engineRunning) Color.White else colors.textPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-        }
-
-        // Section 1: Security, Sentry & Valet
-        ControlsSectionHeader(
-            title = if (isAr) "١. الأمان، الحراسة ومفتاح الضيف" else "1. Security, Sentry & Guest Key",
-            subtitle = if (isAr) "الأبواب، الفحص، الفاليه ومفتاح الضيف" else "Doors, Diagnostics, Valet & Digital Key",
-            badgeText = if (sentryMode) "SENTRY ON" else (if (status.doorsLocked) "LOCKED" else "OPEN"),
-            badgeColor = colors.accent
-        )
-
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ControlSwitchRow(
-                    label = if (status.doorsLocked) s.lockedLabel else s.unlockedLabel,
-                    checked = status.doorsLocked,
-                    onCheckedChange = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onToggleLock()
-                    }
-                )
-                HorizontalDivider(color = colors.subtleDivider)
-                ControlSwitchRow(
-                    label = if (status.trunkOpen) s.trunkOpenLabel else s.trunkClosedLabel,
-                    checked = status.trunkOpen,
-                    onCheckedChange = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onToggleTrunk()
-                    }
-                )
-                HorizontalDivider(color = colors.subtleDivider)
-                ControlSwitchRow(
-                    label = if (isAr) "اختبار لمبة Check Engine" else "Test Check Engine Light",
-                    checked = status.checkEngineWarning,
-                    onCheckedChange = { onToggleCheckEngineTest() }
-                )
-                HorizontalDivider(color = colors.subtleDivider)
-                ControlSwitchRow(
-                    label = if (isAr) "وضع الحراسة (Sentry Mode • 64 حساس)" else "Sentry Mode (64 Perimeter Sensors)",
-                    checked = sentryMode,
-                    onCheckedChange = { onToggleSentryMode() }
-                )
-                HorizontalDivider(color = colors.subtleDivider)
-                ControlSwitchRow(
-                    label = if (isAr) "وضع الفاليه (قفل المساعد الذكي AI)" else "Valet Mode (Lock AI Assistant)",
-                    checked = valetMode,
-                    onCheckedChange = {
-                        if (valetMode) {
-                            valetPwdInput = ""
-                            valetPwdError = false
-                            showValetUnlockDialog = true
-                        } else {
-                            onToggleValetMode(null)
-                        }
-                    }
-                )
-                HorizontalDivider(color = colors.subtleDivider)
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Key, contentDescription = null, tint = colors.accent, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (isAr) "مفتاح ضيف مؤقت (Guest Digital Key)" else "Temporary Guest Digital Key",
-                        color = colors.textPrimary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-
-                if (guestKeyCode != null) {
-                    val minsLeft = ((guestKeyExpiryMillis - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1L)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(guestKeyCode, color = colors.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            Text(
-                                text = if (isAr) "صالح لمدة $minsLeft دقيقة" else "Valid for $minsLeft min",
-                                color = colors.textSecondary,
-                                fontSize = 11.sp
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            LiquidGlassPill(onClick = { clipboard.setText(AnnotatedString(guestKeyCode)) }) {
-                                Text(if (isAr) "نسخ" else "Copy", color = colors.textPrimary, fontSize = 11.sp)
-                            }
-                            LiquidGlassPill(onClick = onRevokeGuestKey) {
-                                Text(if (isAr) "إلغاء" else "Revoke", color = Color(0xFFEF4444), fontSize = 11.sp)
-                            }
-                        }
-                    }
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        LiquidGlassPill(onClick = { onGenerateGuestKey(2) }) {
-                            Text(if (isAr) "إنشاء مفتاح (ساعتين)" else "Generate 2h Key", color = colors.accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        LiquidGlassPill(onClick = { onGenerateGuestKey(24) }) {
-                            Text(if (isAr) "إنشاء مفتاح (24 ساعة)" else "Generate 24h Key", color = colors.accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-
-                if (securityLogs.isNotEmpty()) {
-                    HorizontalDivider(color = colors.subtleDivider)
-                    Text(
-                        text = if (isAr) "سجل الأمان الأخير:" else "Recent Security Log:",
-                        color = colors.textSecondary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    securityLogs.take(3).forEach { entry ->
-                        Text(
-                            text = "• [${entry.timestamp}] ${entry.title}",
-                            color = if (entry.isAlert) Color(0xFFF59E0B) else colors.textSecondary,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
-
-        // Section 2: Lighting, Ambient RGB & Cockpit Angles
-        ControlsSectionHeader(
-            title = if (isAr) "٢. أنظمة الإضاءة والزوايا" else "2. Lighting & Cockpit Angles",
-            subtitle = if (isAr) "المصابيح، الإضاءة المحيطة RGB، والإنذار" else "Headlights, DRL, Ambient RGB & Alarm",
-            badgeText = if (status.headlightsOn || status.taillightsOn) "ON" else "OFF",
-            badgeColor = if (status.headlightsOn || status.taillightsOn) Color(0xFF10B981) else colors.textSecondary
-        )
-
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth(), highlightAccent = true) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Lightbulb, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(s.lightingSection, color = colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                }
-
-                ControlSwitchRow(s.headlightsToggle, status.headlightsOn, onSetHeadlights)
-                HorizontalDivider(color = colors.subtleDivider)
-                ControlSwitchRow(s.drlToggle, status.drlOn, onSetDrl)
-                HorizontalDivider(color = colors.subtleDivider)
-                ControlSwitchRow(s.taillightsToggle, status.taillightsOn, onSetTaillights)
-                HorizontalDivider(color = colors.subtleDivider)
-                ControlSwitchRow(s.ambientToggle, status.ambientOn, onSetAmbient)
-                HorizontalDivider(color = colors.subtleDivider)
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (isAr) "زوايا الكاميرا واختبار الإنذار" else "Cockpit Angles & Alarm",
-                        color = colors.textPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    LiquidGlassPill(
-                        selected = false,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onTriggerAlarmTest()
-                        }
-                    ) {
-                        Text(
-                            text = if (isAr) "اختبار الإنذار 🔊" else "Alarm Test 🔊",
-                            color = Color(0xFFEF4444),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-                val angleLabels = listOf("Front", "45° #1", "45° #2", "45° #3", "45° #4", "45° #5", "Side", "Rear")
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    angleLabels.forEachIndexed { idx, lbl ->
-                        LiquidGlassPill(onClick = { onSendCockpitAngle(idx) }) {
-                            Text(lbl, color = colors.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-                HorizontalDivider(color = colors.subtleDivider)
-                Text(
-                    text = if (isAr) "لون الإضاءة المحيطة (Ambient RGB)" else "Live Ambient RGB Studio",
-                    color = colors.textPrimary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                val rgbSwatches = listOf(
-                    "#E11D48" to Color(0xFFE11D48),
-                    "#06B6D4" to Color(0xFF06B6D4),
-                    "#F59E0B" to Color(0xFFF59E0B),
-                    "#10B981" to Color(0xFF10B981),
-                    "#8B5CF6" to Color(0xFF8B5CF6),
-                    "#F8FAFC" to Color(0xFFF8FAFC)
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    rgbSwatches.forEach { (hex, col) ->
-                        val selected = ambientRgbHex.equals(hex, ignoreCase = true)
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(col)
-                                .border(
-                                    width = if (selected) 3.dp else 1.dp,
-                                    color = if (selected) Color.White else Color.White.copy(alpha = 0.25f),
-                                    shape = CircleShape
+                        // Top 2 Big Pill Buttons (Engine Power | Lock/Unlock)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(54.dp)
+                                    .clip(RoundedCornerShape(28.dp))
+                                    .background(if (status.engineRunning) Color(0xFFEF4444) else Color(0xFFE05252))
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        onToggleEngine()
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PowerSettingsNew,
+                                    contentDescription = "Engine Start/Stop",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp)
                                 )
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSetAmbientRgb(hex)
-                                }
-                        )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(54.dp)
+                                    .clip(RoundedCornerShape(28.dp))
+                                    .background(colors.glassElevated)
+                                    .border(1.dp, colors.glassBorder, RoundedCornerShape(28.dp))
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        onToggleLock()
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (status.doorsLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                                    contentDescription = "Lock/Unlock",
+                                    tint = if (status.doorsLocked) colors.accent else colors.textPrimary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+
+                        // 4 Circular Icon Buttons (Climate | Fan | Sentry | Headlights)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            RemoteCircleButton(
+                                icon = Icons.Rounded.AcUnit,
+                                active = status.climateActive,
+                                onClick = onToggleClimate
+                            )
+                            RemoteCircleButton(
+                                icon = Icons.Rounded.Air,
+                                active = status.trunkOpen,
+                                onClick = onToggleTrunk
+                            )
+                            RemoteCircleButton(
+                                icon = Icons.Rounded.Shield,
+                                active = sentryMode,
+                                onClick = onToggleSentryMode
+                            )
+                            RemoteCircleButton(
+                                icon = Icons.Rounded.Lightbulb,
+                                active = status.headlightsOn,
+                                onClick = { onSetHeadlights(!status.headlightsOn) }
+                            )
+                        }
                     }
                 }
-            }
-        }
 
-        // Section 3: Tires & TPMS
-        ControlsSectionHeader(
-            title = if (isAr) "٣. الإطارات وضغط الكوتش (TPMS)" else "3. Tires & TPMS Roof View",
-            subtitle = if (isAr) "منظور السقف الشفاف ومؤشر الامتلاء الفوري" else "Transparent overhead chassis & live PSI bars",
-            badgeText = if (anyTirePunctured) (if (isAr) "ثقب!" else "FLAT!") else "4/4 OK",
-            badgeColor = if (anyTirePunctured) Color(0xFFEF4444) else Color(0xFF10B981)
-        )
-        ControlTiresSection(
-            status = status,
-            isAr = isAr,
-            anyTirePunctured = anyTirePunctured,
-            onReinflateTire = onReinflateTire,
-            onSimulateTirePuncture = onSimulateTirePuncture
-        )
+                // Music Bar at the Bottom (matching reference)
+                LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = if (isAr) "الموسيقى" else "Music",
+                            color = colors.textPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.xyloryn_company_logo),
+                                    contentDescription = "Album Art",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                )
+                                Column {
+                                    Text(
+                                        text = tracks[trackIndex].first,
+                                        color = colors.textPrimary,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = tracks[trackIndex].second,
+                                        color = colors.textSecondary,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
 
-        // Section 4: Notifications Center
-        ControlsSectionHeader(
-            title = if (isAr) "٤. مركز التنبيهات والرسائل" else "4. Notifications & Alerts",
-            subtitle = if (isAr) "رسائل السيارة والتنبيهات الفورية" else "Live alerts & remote sync messages",
-            badgeText = "${notifications.size}",
-            badgeColor = colors.accent
-        )
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Notifications, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(s.notificationsTitle, color = colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        LiquidGlassPill(onClick = onCheckWebMessages) {
-                            Text(s.checkMessagesNow, color = colors.accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        if (notifications.isNotEmpty()) {
-                            LiquidGlassPill(onClick = onClearNotifications) {
-                                Text(s.clearAll, color = colors.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.glassElevated)
+                                        .clickable {
+                                            trackIndex = (trackIndex - 1 + tracks.size) % tracks.size
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Rounded.FastRewind, null, tint = colors.textPrimary, modifier = Modifier.size(18.dp))
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.accent)
+                                        .clickable { isMusicPlaying = !isMusicPlaying },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = if (isMusicPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                        contentDescription = "Play/Pause",
+                                        tint = Color(0xFF1A1D24),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.glassElevated)
+                                        .clickable {
+                                            trackIndex = (trackIndex + 1) % tracks.size
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Rounded.FastForward, null, tint = colors.textPrimary, modifier = Modifier.size(18.dp))
+                                }
                             }
                         }
                     }
                 }
+            }
 
-                ControlSwitchRow(s.enableDemoAlerts, demoAlertsEnabled, onToggleDemoAlerts)
-                HorizontalDivider(color = colors.subtleDivider)
+            ControlSubTab.TIRES -> {
+                ControlTiresSection(
+                    status = status,
+                    isAr = isAr,
+                    anyTirePunctured = anyTirePunctured,
+                    onReinflateTire = onReinflateTire,
+                    onSimulateTirePuncture = onSimulateTirePuncture
+                )
+            }
 
-                if (notifications.isEmpty()) {
-                    Text(s.notificationsEmpty, color = colors.textSecondary, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
-                } else {
-                    notifications.forEachIndexed { idx, notif ->
-                        val msgText = notif.customMessage ?: when (notif.messageKey) {
-                            "maint" -> s.demoAlertMaint
-                            "battery" -> s.demoAlertBattery
-                            else -> s.demoAlertSecurity
-                        }
-                        val badgeColor = when (notif.severity) {
-                            NotificationSeverity.PRIORITY -> colors.accent
-                            NotificationSeverity.ADVISORY -> Color(0xFFF59E0B)
-                            NotificationSeverity.INFO -> Color(0xFF10B981)
+            ControlSubTab.CLIMATE -> {
+                LiquidGlassCard(modifier = Modifier.fillMaxWidth(), highlightAccent = status.climateActive) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Text(
+                            text = if (isAr) "التحكم بالمناخ" else "Cabin Climate Studio",
+                            color = colors.textPrimary,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.glassElevated)
+                                    .clickable { onAdjustClimateTemp(-1) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.ChevronLeft, null, tint = colors.accent)
+                            }
+                            Spacer(modifier = Modifier.width(22.dp))
+                            Text(
+                                text = "${formatLocalizedNumber(status.climateTempC, language)}°",
+                                color = colors.accent,
+                                fontSize = 48.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Spacer(modifier = Modifier.width(22.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.glassElevated)
+                                    .clickable { onAdjustClimateTemp(1) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.ChevronRight, null, tint = colors.accent)
+                            }
                         }
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { selectedNotif = notif }
-                                .padding(vertical = 4.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = msgText,
-                                    color = colors.textPrimary,
-                                    fontSize = 12.sp,
-                                    lineHeight = 17.sp,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                            Text(
+                                text = if (isAr) "تشغيل التكييف" else "Cabin A/C",
+                                color = colors.textPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Switch(
+                                checked = status.climateActive,
+                                onCheckedChange = { onToggleClimate() },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color(0xFF1A1D24),
+                                    checkedTrackColor = colors.accent
                                 )
-                                Text(
-                                    text = if (isAr) "اضغط لعرض التفاصيل كاملة" else "Tap to view full message",
-                                    color = colors.accent,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(notif.timestampLabel, color = badgeColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        if (idx < notifications.lastIndex) {
-                            HorizontalDivider(color = colors.subtleDivider)
+                            )
                         }
                     }
                 }
             }
-        }
 
-        selectedNotif?.let { notif ->
-            val fullMsg = notif.customMessage ?: when (notif.messageKey) {
-                "maint" -> s.demoAlertMaint
-                "battery" -> s.demoAlertBattery
-                else -> s.demoAlertSecurity
-            }
-            val urlMatch = Regex("https?://\\S+").find(fullMsg)?.value
-            AlertDialog(
-                onDismissRequest = { selectedNotif = null },
-                containerColor = colors.background,
-                title = {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(if (isAr) "تفاصيل الإشعار" else "Notification Details", color = colors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text(notif.timestampLabel, color = colors.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(fullMsg, color = colors.textPrimary, fontSize = 13.sp, lineHeight = 20.sp)
-                        if (urlMatch != null) {
-                            Button(
-                                onClick = { runCatching { uriHandler.openUri(urlMatch) } },
-                                colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(if (isAr) "فتح الرابط / تنزيل الملف" else "Open Link / Download", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { clipboard.setText(AnnotatedString(fullMsg)) }) {
-                            Text(if (isAr) "نسخ" else "Copy", color = colors.textSecondary)
-                        }
-                        TextButton(onClick = {
-                            onDeleteNotification(notif.id)
-                            selectedNotif = null
-                        }) {
-                            Text(if (isAr) "حذف" else "Delete", color = colors.accent)
-                        }
-                        TextButton(onClick = { selectedNotif = null }) {
-                            Text(if (isAr) "إغلاق" else "Close", color = colors.accent)
-                        }
-                    }
-                }
-            )
-        }
-
-        if (showValetUnlockDialog) {
-            AlertDialog(
-                onDismissRequest = { showValetUnlockDialog = false },
-                containerColor = colors.glassElevated,
-                title = {
-                    Text(if (isAr) "إلغاء وضع الفاليه" else "Disable Valet Mode", color = colors.textPrimary, fontWeight = FontWeight.Bold)
-                },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ControlSubTab.LIGHTS -> {
+                LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
-                            text = if (isAr) "أدخل كلمة مرور التطبيق لإلغاء القفل:" else "Enter App Passcode to unlock Valet Mode:",
-                            color = colors.textSecondary,
-                            fontSize = 12.sp
+                            text = if (isAr) "إضاءة السوبر كار" else "Supercar Lighting Studio",
+                            color = colors.textPrimary,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
                         )
-                        OutlinedTextField(
-                            value = valetPwdInput,
-                            onValueChange = { valetPwdInput = it; valetPwdError = false },
-                            visualTransformation = PasswordVisualTransformation(),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+                        LightToggleRow(
+                            title = if (isAr) "المصابيح الأمامية" else "Headlights",
+                            checked = status.headlightsOn,
+                            onToggle = { onSetHeadlights(!status.headlightsOn) }
                         )
-                        if (valetPwdError) {
-                            Text(if (isAr) "كلمة المرور غير صحيحة" else "Incorrect passcode", color = Color(0xFFEF4444), fontSize = 11.sp)
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        if (onToggleValetMode(valetPwdInput)) {
-                            showValetUnlockDialog = false
-                        } else {
-                            valetPwdError = true
-                        }
-                    }) {
-                        Text(if (isAr) "تأكيد" else "Unlock", color = colors.accent)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showValetUnlockDialog = false }) {
-                        Text(if (isAr) "إلغاء" else "Cancel", color = colors.textSecondary)
+                        HorizontalDivider(color = colors.glassBorder)
+                        LightToggleRow(
+                            title = if (isAr) "الإضاءة النهارية (DRL)" else "Daytime Running Lights",
+                            checked = status.drlOn,
+                            onToggle = { onSetDrl(!status.drlOn) }
+                        )
+                        HorizontalDivider(color = colors.glassBorder)
+                        LightToggleRow(
+                            title = if (isAr) "المصابيح الخلفية" else "Taillights",
+                            checked = status.taillightsOn,
+                            onToggle = { onSetTaillights(!status.taillightsOn) }
+                        )
+                        HorizontalDivider(color = colors.glassBorder)
+                        LightToggleRow(
+                            title = if (isAr) "الإضاءة المحيطية (Ambient)" else "Ambient Cabin Glow",
+                            checked = status.ambientLightsOn,
+                            onToggle = { onSetAmbient(!status.ambientLightsOn) }
+                        )
                     }
                 }
-            )
+            }
         }
     }
 }
 
 @Composable
-private fun ControlsSectionHeader(
-    title: String,
-    subtitle: String,
-    badgeText: String,
-    badgeColor: Color
+private fun RemoteCircleButton(
+    icon: ImageVector,
+    active: Boolean,
+    onClick: () -> Unit
 ) {
     val colors = LocalXylorynColors.current
-    Row(
+    Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp, start = 4.dp, end = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            .size(54.dp)
+            .clip(CircleShape)
+            .background(if (active) colors.accent else colors.glassElevated)
+            .border(
+                1.dp,
+                if (active) colors.accent else colors.glassBorder,
+                CircleShape
+            )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
     ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = colors.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Text(subtitle, color = colors.textSecondary, fontSize = 11.sp)
-        }
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(badgeColor.copy(alpha = 0.16f))
-                .padding(horizontal = 9.dp, vertical = 4.dp)
-        ) {
-            Text(badgeText, color = badgeColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (active) Color(0xFF1A1D24) else colors.textPrimary,
+            modifier = Modifier.size(22.dp)
+        )
     }
 }
 
 @Composable
-private fun ControlSwitchRow(
-    label: String,
+private fun LightToggleRow(
+    title: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onToggle: () -> Unit
 ) {
     val colors = LocalXylorynColors.current
     Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = label,
+            text = title,
             color = colors.textPrimary,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.weight(1f).padding(end = 12.dp)
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium
         )
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = { onToggle() },
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = colors.accent,
-                uncheckedThumbColor = colors.textSecondary,
-                uncheckedTrackColor = colors.glassSurface
+                checkedThumbColor = Color(0xFF1A1D24),
+                checkedTrackColor = colors.accent
             )
         )
     }

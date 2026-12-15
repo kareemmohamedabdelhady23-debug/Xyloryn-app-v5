@@ -54,7 +54,7 @@ import java.util.Date
 import java.util.Locale
 
 data class OwnerUiState(
-    val showSplash: Boolean = true,
+    val showSplash: Boolean = false,
     val biometricEnabled: Boolean = true,
     val isUnlocked: Boolean = false,
     val activeTab: BottomTab = BottomTab.HOME,
@@ -288,7 +288,7 @@ class OwnerViewModel(
         val welcome = stringsFor(lang).aiWelcome
         return OwnerUiState(
             biometricEnabled = biometric,
-            isUnlocked = !biometric,
+            isUnlocked = false,
             language = lang,
             themePalette = palette,
             appearanceMode = appearance,
@@ -314,7 +314,7 @@ class OwnerViewModel(
             linkedAccountEmail = prefs.getString("linked_email", "") ?: "",
             appWallpaperKey = prefs.getString("app_wallpaper_key", "none") ?: "none",
             remoteWallpapers = loadSavedRemoteWallpapersInitial(),
-            showWelcomeV661 = !prefs.getBoolean("seen_welcome_v669", false),
+            showWelcomeV661 = false,
             ambientRgbHex = prefs.getString("ambient_rgb_hex", "#E11D48") ?: "#E11D48",
             otaManifestUrl = prefs.getString("ota_manifest_url", XylorynOtaUpdater.DEFAULT_MANIFEST_URL)
                 ?: XylorynOtaUpdater.DEFAULT_MANIFEST_URL,
