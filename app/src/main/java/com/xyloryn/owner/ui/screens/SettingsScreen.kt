@@ -249,7 +249,7 @@ fun SettingsScreen(
                     fontSize = 12.sp
                 )
             }
-            XylorynCompanyLogo(size = 42.dp)
+            XylorynCompanyLogo(modifier = Modifier.size(42.dp))
         }
 
         // Search Bar
@@ -284,11 +284,11 @@ fun SettingsScreen(
             shape = RoundedCornerShape(16.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = colors.accent,
-                unfocusedBorderColor = colors.cardBorder,
+                unfocusedBorderColor = colors.glassBorder,
                 focusedTextColor = colors.textPrimary,
                 unfocusedTextColor = colors.textPrimary,
-                focusedContainerColor = colors.cardBg,
-                unfocusedContainerColor = colors.cardBg
+                focusedContainerColor = colors.glassSurface,
+                unfocusedContainerColor = colors.glassSurface
             ),
             modifier = Modifier.fillMaxWidth()
         )
@@ -310,10 +310,10 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(14.dp))
-                            .background(if (isSelected) colors.accent else colors.cardBg)
+                            .background(if (isSelected) colors.accent else colors.glassSurface)
                             .border(
                                 1.dp,
-                                if (isSelected) colors.accent else colors.cardBorder,
+                                if (isSelected) colors.accent else colors.glassBorder,
                                 RoundedCornerShape(14.dp)
                             )
                             .clickable { selectedTabIndex = idx }
@@ -354,7 +354,7 @@ fun SettingsScreen(
                                     modifier = Modifier
                                         .size(44.dp)
                                         .clip(CircleShape)
-                                        .background(colors.accentSoft),
+                                        .background(colors.accent.copy(alpha = 0.16f)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -400,7 +400,7 @@ fun SettingsScreen(
                             }
                         }
 
-                        HorizontalDivider(color = colors.cardBorder)
+                        HorizontalDivider(color = colors.glassBorder)
 
                         // Linked Accounts
                         Text(
@@ -436,14 +436,14 @@ fun SettingsScreen(
                             ) {
                                 Button(
                                     onClick = { pendingAuthProvider = LinkedAuthProvider.GOOGLE },
-                                    colors = ButtonDefaults.buttonColors(containerColor = colors.cardBorder),
+                                    colors = ButtonDefaults.buttonColors(containerColor = colors.glassBorder),
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Text("Google", color = colors.textPrimary, fontSize = 12.sp)
                                 }
                                 Button(
                                     onClick = { pendingAuthProvider = LinkedAuthProvider.APPLE },
-                                    colors = ButtonDefaults.buttonColors(containerColor = colors.cardBorder),
+                                    colors = ButtonDefaults.buttonColors(containerColor = colors.glassBorder),
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Text("Apple ID", color = colors.textPrimary, fontSize = 12.sp)
@@ -552,7 +552,7 @@ fun SettingsScreen(
                             }
                         }
 
-                        HorizontalDivider(color = colors.cardBorder)
+                        HorizontalDivider(color = colors.glassBorder)
 
                         // Vertical Language Selector
                         Column(
@@ -565,10 +565,10 @@ fun SettingsScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(14.dp))
-                                        .background(if (selected) colors.accentSoft else colors.background.copy(alpha = 0.55f))
+                                        .background(if (selected) colors.accent.copy(alpha = 0.16f) else colors.background.copy(alpha = 0.55f))
                                         .border(
                                             1.dp,
-                                            if (selected) colors.accent else colors.cardBorder,
+                                            if (selected) colors.accent else colors.glassBorder,
                                             RoundedCornerShape(14.dp)
                                         )
                                         .clickable { onSelectLanguage(lang) }
@@ -725,7 +725,7 @@ fun SettingsScreen(
                             )
                         }
 
-                        HorizontalDivider(color = colors.cardBorder)
+                        HorizontalDivider(color = colors.glassBorder)
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
@@ -838,7 +838,7 @@ fun SettingsScreen(
                             }
                         }
 
-                        HorizontalDivider(color = colors.cardBorder)
+                        HorizontalDivider(color = colors.glassBorder)
 
                         // Web Remote Bridge & MQTT
                         Row(
@@ -913,7 +913,7 @@ fun SettingsScreen(
                             }
                             Button(
                                 onClick = onPingCar,
-                                colors = ButtonDefaults.buttonColors(containerColor = colors.cardBorder),
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.glassBorder),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text(
@@ -935,7 +935,7 @@ fun SettingsScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        XylorynCompanyLogo(size = 86.dp)
+                        XylorynCompanyLogo(modifier = Modifier.size(86.dp))
                         Text(
                             text = "XYLORYN",
                             color = colors.accent,
@@ -959,7 +959,7 @@ fun SettingsScreen(
                             fontSize = 12.sp
                         )
 
-                        HorizontalDivider(color = colors.cardBorder)
+                        HorizontalDivider(color = colors.glassBorder)
 
                         // Vehicle Identification Summary
                         Row(
@@ -1034,7 +1034,7 @@ fun SettingsScreen(
                                 modifier = Modifier
                                     .size(42.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(colors.accentSoft),
+                                    .background(colors.accent.copy(alpha = 0.16f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -1060,7 +1060,7 @@ fun SettingsScreen(
                             }
                         }
 
-                        HorizontalDivider(color = colors.cardBorder)
+                        HorizontalDivider(color = colors.glassBorder)
 
                         Text(
                             text = "support@xyloryn.com",
@@ -1113,7 +1113,7 @@ fun SettingsScreen(
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = colors.cardBorder),
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.glassBorder),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Icon(
@@ -1141,7 +1141,7 @@ fun SettingsScreen(
     if (showSensitivePwdDialog) {
         AlertDialog(
             onDismissRequest = { showSensitivePwdDialog = false },
-            containerColor = colors.cardBg,
+            containerColor = colors.glassSurface,
             title = {
                 Text(
                     text = if (isAr) "تأكيد كلمة المرور" else "Verify App Passcode",
@@ -1196,7 +1196,7 @@ fun SettingsScreen(
         var emailDraft by remember(ownerEmail) { mutableStateOf(ownerEmail) }
         AlertDialog(
             onDismissRequest = { showEditAccount = false },
-            containerColor = colors.cardBg,
+            containerColor = colors.glassSurface,
             title = {
                 Text(
                     text = if (isAr) "تعديل حساب المالك" else "Edit Owner Profile",
@@ -1244,7 +1244,7 @@ fun SettingsScreen(
         var chDraft by remember(webChannelId) { mutableStateOf(webChannelId) }
         AlertDialog(
             onDismissRequest = { showEditChannel = false },
-            containerColor = colors.cardBg,
+            containerColor = colors.glassSurface,
             title = {
                 Text(
                     text = if (isAr) "قناة المزامنة السحابية" else "Cloud Sync Channel",
@@ -1285,7 +1285,7 @@ fun SettingsScreen(
         var linkName by remember { mutableStateOf(ownerName) }
         AlertDialog(
             onDismissRequest = { pendingAuthProvider = null },
-            containerColor = colors.cardBg,
+            containerColor = colors.glassSurface,
             title = {
                 Text(
                     text = if (isAr) "ربط حساب ${provider.name}" else "Link ${provider.name} Account",
