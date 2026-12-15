@@ -682,7 +682,7 @@ private fun KnowledgeDbDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = e.questionPattern,
+                            text = e.title,
                             color = colors.textSecondary,
                             fontSize = 11.sp,
                             modifier = Modifier.weight(1f)

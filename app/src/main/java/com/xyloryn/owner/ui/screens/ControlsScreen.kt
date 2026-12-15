@@ -579,8 +579,8 @@ fun ControlsScreen(
                         HorizontalDivider(color = colors.glassBorder)
                         LightToggleRow(
                             title = if (isAr) "الإضاءة المحيطية (Ambient)" else "Ambient Cabin Glow",
-                            checked = status.ambientLightsOn,
-                            onToggle = { onSetAmbient(!status.ambientLightsOn) }
+                            checked = status.ambientOn,
+                            onToggle = { onSetAmbient(!status.ambientOn) }
                         )
                     }
                 }
