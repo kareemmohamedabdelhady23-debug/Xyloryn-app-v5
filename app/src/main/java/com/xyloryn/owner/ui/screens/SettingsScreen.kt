@@ -1,80 +1,67 @@
 package com.xyloryn.owner.ui.screens
 
-import com.xyloryn.owner.features.settings.ui.components.SettingsSecurityOtaSection
-import com.xyloryn.owner.features.settings.ui.components.SettingsWallpapersSection
-import android.app.WallpaperManager
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Wallpaper
-import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import android.graphics.BitmapFactory
-import androidx.compose.ui.graphics.asImageBitmap
-import com.xyloryn.owner.model.RemoteWallpaper
-import com.xyloryn.owner.notifications.MqttConnState
-import com.xyloryn.owner.R
-import com.xyloryn.owner.model.LinkedAuthProvider
-import com.xyloryn.owner.security.SecurityAuditReport
-import com.xyloryn.owner.updates.OtaUpdateInfo
-import com.xyloryn.owner.updates.XylorynOtaUpdater
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Badge
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.MarkEmailRead
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MarkEmailRead
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.SupportAgent
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -82,33 +69,44 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricPrompt
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
-import androidx.fragment.app.FragmentActivity
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import com.xyloryn.owner.i18n.LocalStrings
 import com.xyloryn.owner.model.AppLanguage
 import com.xyloryn.owner.model.AppThemePalette
+import com.xyloryn.owner.model.LinkedAuthProvider
+import com.xyloryn.owner.model.RemoteWallpaper
 import com.xyloryn.owner.model.ThemeAppearanceMode
+import com.xyloryn.owner.notifications.MqttConnState
+import com.xyloryn.owner.security.SecurityAuditReport
 import com.xyloryn.owner.ui.components.XylorynCompanyLogo
-import com.xyloryn.owner.ui.theme.BloodRedPrimary
-import com.xyloryn.owner.ui.theme.CrimsonRedPrimary
 import com.xyloryn.owner.ui.theme.EmeraldPrimary
-import com.xyloryn.owner.ui.theme.GraphitePrimary
 import com.xyloryn.owner.ui.theme.LiquidGlassCard
 import com.xyloryn.owner.ui.theme.LiquidGlassPill
 import com.xyloryn.owner.ui.theme.LocalXylorynColors
-import com.xyloryn.owner.ui.theme.SapphireBluePrimary
-import com.xyloryn.owner.ui.theme.TitaniumSilverPrimary
+import com.xyloryn.owner.updates.OtaUpdateInfo
 
-@OptIn(ExperimentalLayoutApi::class)
+private enum class SettingsTab(
+    val titleEn: String,
+    val titleAr: String,
+    val icon: ImageVector
+) {
+    ACCOUNT_API("Account & API", "الحساب و API", Icons.Rounded.Person),
+    LANGUAGE("Language", "اللغة", Icons.Rounded.Language),
+    SECURITY("Security", "الأمان", Icons.Rounded.Security),
+    NOTIFICATIONS("Notifications", "الإشعارات", Icons.Rounded.Notifications),
+    ABOUT_US("About Us", "عن XYLORYN", Icons.Rounded.Info),
+    CONTACT_US("Contact Us", "تواصل معنا", Icons.Rounded.SupportAgent)
+}
+
 @Composable
 fun SettingsScreen(
     ownerName: String,
@@ -161,6 +159,13 @@ fun SettingsScreen(
 ) {
     val s = LocalStrings.current
     val colors = LocalXylorynColors.current
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val isAr = language == AppLanguage.AR
+
+    var selectedTabIndex by remember { mutableIntStateOf(0) }
+    var settingsSearch by remember { mutableStateOf("") }
+
     var showEditAccount by remember { mutableStateOf(false) }
     var pendingAuthProvider by remember { mutableStateOf<LinkedAuthProvider?>(null) }
     var showEditChannel by remember { mutableStateOf(false) }
@@ -174,8 +179,7 @@ fun SettingsScreen(
     var showSensitivePwdDialog by remember { mutableStateOf(false) }
     var sensitivePwdInput by remember { mutableStateOf("") }
     var sensitivePwdErr by remember { mutableStateOf<String?>(null) }
-    val context = LocalContext.current
-    val isArSettings = language == AppLanguage.AR
+    var vinCopied by remember { mutableStateOf(false) }
 
     fun unlockSensitiveWithBiometric() {
         val activity = context as? FragmentActivity ?: run {
@@ -196,21 +200,23 @@ fun SettingsScreen(
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     sensitiveUnlocked = true
                 }
+
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     showSensitivePwdDialog = true
                 }
             }
         )
         val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(if (isArSettings) "حماية الإعدادات المتقدمة" else "Protected Settings")
-            .setSubtitle(if (isArSettings) "تحقق بالبصمة لتعديل API والرسائل" else "Verify biometrics to edit API & Messenger")
+            .setTitle(if (isAr) "حماية الإعدادات المتقدمة" else "Protected Settings")
+            .setSubtitle(if (isAr) "تحقق بالبصمة لتعديل مفتاح API" else "Verify biometrics to edit API Key")
             .setAllowedAuthenticators(auth)
-            .setNegativeButtonText(if (isArSettings) "كلمة مرور التطبيق" else "App Password")
+            .setNegativeButtonText(if (isAr) "كلمة مرور التطبيق" else "App Password")
             .build()
         prompt.authenticate(info)
     }
-    var vinCopied by remember { mutableStateOf(false) }
-    val clipboard = LocalClipboardManager.current
+
+    val tabs = SettingsTab.entries
+    val currentTab = tabs[selectedTabIndex]
 
     Column(
         modifier = Modifier
@@ -222,7 +228,7 @@ fun SettingsScreen(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        var settingsSearch by remember { mutableStateOf("") }
+        // Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -238,1106 +244,1087 @@ fun SettingsScreen(
                     fontWeight = FontWeight.ExtraBold
                 )
                 Text(
-                    text = if (isArSettings) "إعدادات XYLORYN والنظام • v6.6.9" else "XYLORYN System Preferences • v6.6.9",
+                    text = if (isAr) "إعدادات XYLORYN • v6.6.9" else "XYLORYN System Preferences • v6.6.9",
                     color = colors.textSecondary,
                     fontSize = 12.sp
                 )
             }
+            XylorynCompanyLogo(size = 42.dp)
         }
 
+        // Search Bar
         OutlinedTextField(
             value = settingsSearch,
             onValueChange = { settingsSearch = it },
-            modifier = Modifier.fillMaxWidth(),
             placeholder = {
                 Text(
-                    text = if (isArSettings) "ابحث في الإعدادات (مثلاً: MQTT، اللغة، البصمة...)" else "Search settings (e.g. MQTT, Theme, Security...)",
+                    text = if (isAr) "ابحث في التبويبات..." else "Search settings tabs...",
                     color = colors.textSecondary,
-                    fontSize = 12.sp
+                    fontSize = 13.sp
                 )
             },
             leadingIcon = {
-                Icon(Icons.Rounded.Search, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = colors.accent
+                )
             },
             trailingIcon = {
-                if (settingsSearch.isNotBlank()) {
-                    TextButton(onClick = { settingsSearch = "" }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = colors.textSecondary, modifier = Modifier.size(16.dp))
-                    }
+                if (settingsSearch.isNotEmpty()) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = null,
+                        tint = colors.textSecondary,
+                        modifier = Modifier.clickable { settingsSearch = "" }
+                    )
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(16.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = colors.accent,
-                unfocusedBorderColor = colors.glassBorder,
+                unfocusedBorderColor = colors.cardBorder,
                 focusedTextColor = colors.textPrimary,
                 unfocusedTextColor = colors.textPrimary,
-                focusedContainerColor = colors.glassSurface,
-                unfocusedContainerColor = colors.glassSurface
-            )
+                focusedContainerColor = colors.cardBg,
+                unfocusedContainerColor = colors.cardBg
+            ),
+            modifier = Modifier.fillMaxWidth()
         )
 
-        if (settingsSearch.isBlank()) {
-            LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    OneUiOverviewRow(
-                        icon = Icons.Rounded.Wifi,
-                        iconBg = Color(0xFF2563EB),
-                        title = if (isArSettings) "الاتصالات والمزامنة" else "Connections & Sync",
-                        subtitle = if (isArSettings) "MQTT • التحكم عن بُعد • التنبيهات" else "MQTT • Web Remote • Alerts",
-                        onClick = { settingsSearch = "MQTT" }
-                    )
-                    HorizontalDivider(color = colors.subtleDivider, modifier = Modifier.padding(start = 48.dp))
-                    OneUiOverviewRow(
-                        icon = Icons.Rounded.Palette,
-                        iconBg = Color(0xFF8B5CF6),
-                        title = if (isArSettings) "الخلفيات والعرض" else "Wallpapers & Display",
-                        subtitle = if (isArSettings) "خلفيات XYLORYN • إعدادات العرض" else "XYLORYN Wallpapers • Display",
-                        onClick = { settingsSearch = "Theme" }
-                    )
-                    HorizontalDivider(color = colors.subtleDivider, modifier = Modifier.padding(start = 48.dp))
-                    OneUiOverviewRow(
-                        icon = Icons.Rounded.Security,
-                        iconBg = Color(0xFF10B981),
-                        title = if (isArSettings) "الأمان والتحديثات" else "Security & OTA",
-                        subtitle = if (isArSettings) "البصمة • رمز الدخول • تحديث v6.6.9" else "Biometrics • Passcode • v6.6.9 OTA",
-                        onClick = { settingsSearch = "Security" }
-                    )
-                    HorizontalDivider(color = colors.subtleDivider, modifier = Modifier.padding(start = 48.dp))
-                    OneUiOverviewRow(
-                        icon = Icons.Rounded.Language,
-                        iconBg = Color(0xFFE11D48),
-                        title = if (isArSettings) "اللغة والهوية" else "Language & Identity",
-                        subtitle = if (isArSettings) "٧ لغات • حساب المالك • الهوية" else "7 Languages • Owner • Identity",
-                        onClick = { settingsSearch = "Language" }
-                    )
+        // 6 Organized Settings Tabs
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            tabs.forEachIndexed { idx, tab ->
+                val isSelected = idx == selectedTabIndex
+                val label = if (isAr) tab.titleAr else tab.titleEn
+                val matchesSearch = settingsSearch.isBlank() ||
+                    tab.titleEn.contains(settingsSearch, ignoreCase = true) ||
+                    tab.titleAr.contains(settingsSearch, ignoreCase = true)
+                if (matchesSearch) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (isSelected) colors.accent else colors.cardBg)
+                            .border(
+                                1.dp,
+                                if (isSelected) colors.accent else colors.cardBorder,
+                                RoundedCornerShape(14.dp)
+                            )
+                            .clickable { selectedTabIndex = idx }
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = tab.icon,
+                            contentDescription = null,
+                            tint = if (isSelected) Color(0xFF1A1D24) else colors.accent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "${idx + 1}. $label",
+                            color = if (isSelected) Color(0xFF1A1D24) else colors.textPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        )
+                    }
                 }
             }
         }
 
-        OneUiSectionHeader(
-            title = if (isArSettings) "الحساب وهوية المركبة" else "Account & Vehicle Identity",
-            subtitle = if (isArSettings) "ملف المالك، الربط السحابي، والبطاقة الرقمية" else "Owner profile, linked accounts & digital pass"
-        )
-
-        // Owner Account Card (Local Profile)
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth(), highlightAccent = true) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(colors.accent.copy(alpha = 0.16f)),
-                            contentAlignment = Alignment.Center
+        // Active Tab Content
+        when (currentTab) {
+            SettingsTab.ACCOUNT_API -> {
+                // Owner Profile Card
+                LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = ownerName.take(1).uppercase(),
-                                color = colors.accent,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.accentSoft),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Person,
+                                        contentDescription = null,
+                                        tint = colors.accent,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        text = ownerName,
+                                        color = colors.textPrimary,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = ownerEmail,
+                                        color = colors.textSecondary,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
+                            LiquidGlassPill(onClick = { showEditAccount = true }) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Edit,
+                                        contentDescription = null,
+                                        tint = colors.accent,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = if (isAr) "تعديل" else "Edit",
+                                        color = colors.accent,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = s.accountSection,
-                                color = colors.textSecondary,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium
+
+                        HorizontalDivider(color = colors.cardBorder)
+
+                        // Linked Accounts
+                        Text(
+                            text = if (isAr) "الحسابات المرتبطة" else "Linked Accounts",
+                            color = colors.textPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (linkedAuthProvider != LinkedAuthProvider.NONE) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${linkedAuthProvider.name} • $linkedAccountEmail",
+                                    color = EmeraldPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                TextButton(onClick = onUnlinkAuthAccount) {
+                                    Text(
+                                        text = if (isAr) "إلغاء الربط" else "Unlink",
+                                        color = Color(0xFFEF4444),
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Button(
+                                    onClick = { pendingAuthProvider = LinkedAuthProvider.GOOGLE },
+                                    colors = ButtonDefaults.buttonColors(containerColor = colors.cardBorder),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Google", color = colors.textPrimary, fontSize = 12.sp)
+                                }
+                                Button(
+                                    onClick = { pendingAuthProvider = LinkedAuthProvider.APPLE },
+                                    colors = ButtonDefaults.buttonColors(containerColor = colors.cardBorder),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Apple ID", color = colors.textPrimary, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Gemini API Key Card
+                LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = colors.accent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = if (isAr) "مفتاح Gemini AI API" else "Gemini AI API Key",
+                                    color = colors.textPrimary,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            if (!sensitiveUnlocked) {
+                                LiquidGlassPill(onClick = { unlockSensitiveWithBiometric() }) {
+                                    Text(
+                                        text = if (isAr) "فتح" else "Unlock",
+                                        color = colors.accent,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+
+                        if (sensitiveUnlocked) {
+                            OutlinedTextField(
+                                value = apiKeyDraft,
+                                onValueChange = {
+                                    apiKeyDraft = it
+                                    apiKeySaved = false
+                                },
+                                label = { Text("API Key", fontSize = 11.sp) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
                             )
+                            Button(
+                                onClick = {
+                                    onUpdateGeminiApiKey(apiKeyDraft.trim())
+                                    apiKeySaved = true
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = if (apiKeySaved) (if (isAr) "تم الحفظ ✓" else "Saved ✓")
+                                    else (if (isAr) "حفظ مفتاح API" else "Save API Key"),
+                                    color = Color(0xFF1A1D24),
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        } else {
                             Text(
-                                text = ownerName,
-                                color = colors.textPrimary,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = ownerEmail,
+                                text = if (isAr) "مقفول لحماية المفتاح. اضغط فتح للتحقق بالبصمة أو كلمة المرور."
+                                else "Locked for key protection. Tap Unlock to verify with Biometrics or Passcode.",
                                 color = colors.textSecondary,
                                 fontSize = 12.sp
                             )
                         }
                     }
+                }
+            }
 
-                    LiquidGlassPill(onClick = { showEditAccount = true }) {
+            SettingsTab.LANGUAGE -> {
+                LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Rounded.Edit,
-                                contentDescription = s.accountEditBtn,
+                                imageVector = Icons.Rounded.Language,
+                                contentDescription = null,
                                 tint = colors.accent,
-                                modifier = Modifier.size(14.dp)
+                                modifier = Modifier.size(20.dp)
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = s.accountEditBtn,
-                                color = colors.accent,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = s.languageSection,
+                                    color = colors.textPrimary,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (isAr) "اختر لغة التطبيق (عرض عمودي)" else "Select app language (vertical list)",
+                                    color = colors.textSecondary,
+                                    fontSize = 11.sp
+                                )
+                            }
                         }
-                    }
-                }
-                // Realistic Owner Profile Metadata
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(colors.glassSurface)
-                        .padding(10.dp)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = editionBadge,
-                            color = colors.accent,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Text(
-                            text = if (isArSettings) "رقم الشاسيه: $vinNumber • اللوحة: $plateNumber"
-                            else "VIN: $vinNumber • Plate: $plateNumber",
-                            color = colors.textPrimary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            text = if (isArSettings) "الضمان: ساري حتى $warrantyUntil • المركز: $serviceCenter"
-                            else "Warranty: Active thru $warrantyUntil • Hub: $serviceCenter",
-                            color = colors.textSecondary,
-                            fontSize = 10.sp
-                        )
-                    }
-                }
 
-                // Google & Apple Account Linking
-                if (linkedAuthProvider != LinkedAuthProvider.NONE) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (isArSettings) "مربوط بحساب ${linkedAuthProvider.label}: $linkedAccountEmail"
-                            else "Linked with ${linkedAuthProvider.label}: $linkedAccountEmail",
-                            color = Color(0xFF10B981),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f)
-                        )
-                        LiquidGlassPill(onClick = onUnlinkAuthAccount) {
-                            Text(if (isArSettings) "فصل" else "Unlink", color = colors.textSecondary, fontSize = 10.sp)
-                        }
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = { pendingAuthProvider = LinkedAuthProvider.GOOGLE },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B)),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f)
+                        HorizontalDivider(color = colors.cardBorder)
+
+                        // Vertical Language Selector
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = if (isArSettings) "حساب Google" else "Google Sign-In",
-                                color = Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Button(
-                            onClick = { pendingAuthProvider = LinkedAuthProvider.APPLE },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0B0D12)),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = if (isArSettings) "حساب Apple" else "Apple Sign-In",
-                                color = Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-                HorizontalDivider(color = colors.subtleDivider)
-
-                // Digital Owner Pass (VIN + Copy + PAY)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Badge,
-                        contentDescription = null,
-                        tint = colors.accent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = s.ownerPassTitle,
-                        color = colors.textPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Text(
-                    text = "${s.vehicleModel} • $ownerName",
-                    color = colors.textPrimary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = s.companySlogan,
-                    color = colors.accent,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "${s.vinLabel}: XYL-SP-2026-0001",
-                        color = colors.textSecondary,
-                        fontSize = 12.sp
-                    )
-                    LiquidGlassPill(
-                        selected = vinCopied,
-                        onClick = {
-                            clipboard.setText(AnnotatedString("XYL-SP-2026-0001"))
-                            vinCopied = true
-                        }
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.ContentCopy,
-                                contentDescription = s.copyVin,
-                                tint = colors.accent,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = if (vinCopied) s.copiedLabel else s.copyVin,
-                                color = colors.accent,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
-                }
-            }
-        }
-
-        OneUiSectionHeader(
-            title = if (isArSettings) "الاتصال والذكاء الاصطناعي" else "Connectivity & AI Bridge",
-            subtitle = if (isArSettings) "مزامنة الموبايل والكمبيوتر ومساعد Gemini" else "Web sync, cockpit pairing & Gemini AI"
-        )
-
-        // Protected Settings: Web-to-Phone & Gemini API (Biometric / App Password Gate)
-        if (!sensitiveUnlocked) {
-            LiquidGlassCard(modifier = Modifier.fillMaxWidth(), highlightAccent = true) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Lock,
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (isArSettings) "إعدادات API والرسائل (محمية)" else "API & Web Messenger Settings (Locked)",
-                            color = colors.textPrimary,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Text(
-                        text = if (isArSettings) {
-                            "هذه الإعدادات مقفولة لحماية مفتاح Gemini وقناة الرسائل. افتحها بالبصمة أو كلمة مرور التطبيق."
-                        } else {
-                            "Locked to protect your Gemini API key and Web Messenger channel. Unlock via biometrics or App Password."
-                        },
-                        color = colors.textSecondary,
-                        fontSize = 11.sp
-                    )
-                    Button(
-                        onClick = { unlockSensitiveWithBiometric() },
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = if (isArSettings) "فتح بالبصمة / كلمة مرور التطبيق" else "Unlock Protected Settings",
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
-        } else {
-        // Web-to-Phone Messages Config
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.MarkEmailRead,
-                        contentDescription = null,
-                        tint = colors.accent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = s.webSyncSection,
-                        color = colors.textPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = s.webSyncToggle,
-                        color = colors.textPrimary,
-                        fontSize = 13.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Switch(
-                        checked = webSyncEnabled,
-                        onCheckedChange = { onUpdateWebSync(it, webChannelId) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = colors.accent,
-                            uncheckedThumbColor = colors.textSecondary,
-                            uncheckedTrackColor = colors.glassSurface
-                        )
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "${s.webChannelLabel}: $webChannelId",
-                        color = colors.textSecondary,
-                        fontSize = 12.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-                    LiquidGlassPill(onClick = { showEditChannel = true }) {
-                        Text(
-                            text = s.accountEditBtn,
-                            color = colors.accent,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
-        }
-
-
-
-        // Laptop Live Cockpit Pairing (V6)
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            val isAr = language == AppLanguage.AR
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Badge,
-                        contentDescription = null,
-                        tint = colors.accent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (isAr) "ربط موقع اللاب توب (Live Cockpit)" else "Laptop Live Cockpit Pairing",
-                        color = colors.textPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = if (isAr) "تفعيل التحكم الفوري في الموقع" else "Enable Live Cockpit Remote",
-                        color = colors.textPrimary,
-                        fontSize = 13.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Switch(
-                        checked = webRemoteEnabled,
-                        onCheckedChange = { onUpdateWebRemote(it, remotePairingCode) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = colors.accent,
-                            uncheckedThumbColor = colors.textSecondary,
-                            uncheckedTrackColor = colors.glassSurface
-                        )
-                    )
-                }
-                OutlinedTextField(
-                    value = pairCodeDraft,
-                    onValueChange = { pairCodeDraft = it.uppercase(); pairCodeSaved = false },
-                    label = { Text(if (isAr) "كود الربط المشترك (مثال: XYL-8492)" else "Shared Pairing Code (e.g. XYL-8492)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (pairCodeSaved) (if (isAr) "تم حفظ كود الربط ✓" else "Pairing code saved ✓") else "Channel: xyloryn-remote-$remotePairingCode",
-                        color = if (pairCodeSaved) colors.accent else colors.textSecondary,
-                        fontSize = 11.sp
-                    )
-                    Button(
-                        onClick = {
-                            onUpdateWebRemote(webRemoteEnabled, pairCodeDraft)
-                            pairCodeSaved = true
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
-                    ) {
-                        Text(if (isAr) "حفظ الكود" else "Save Code", color = Color.White, fontSize = 12.sp)
-                    }
-                }
-                val (mqttDotColor, mqttLabel) = when (mqttState) {
-                    MqttConnState.CONNECTED -> Color(0xFF22C55E) to (if (isAr) "متصل بـ $mqttBroker ✓" else "Connected: $mqttBroker ✓")
-                    MqttConnState.CONNECTING -> Color(0xFFF59E0B) to (if (isAr) "جاري الاتصال بـ $mqttBroker…" else "Connecting to $mqttBroker…")
-                    MqttConnState.ERROR -> Color(0xFFEF4444) to (if (isAr) "تعذر الاتصال بـ $mqttBroker" else "Connection error ($mqttBroker)")
-                    MqttConnState.DISCONNECTED -> Color(0xFF94A3B8) to (if (isAr) "غير متصل" else "Disconnected")
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colors.glassSurface.copy(alpha = 0.6f))
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .size(9.dp)
-                                .clip(CircleShape)
-                                .background(mqttDotColor)
-                        )
-                        Column {
-                            Text(text = mqttLabel, color = colors.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                            if (lastPingMs != null) {
-                                Text(text = "Ping: ${lastPingMs} ms", color = Color(0xFF22C55E), fontSize = 10.sp)
+                            AppLanguage.entries.forEach { lang ->
+                                val selected = lang == language
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (selected) colors.accentSoft else colors.background.copy(alpha = 0.55f))
+                                        .border(
+                                            1.dp,
+                                            if (selected) colors.accent else colors.cardBorder,
+                                            RoundedCornerShape(14.dp)
+                                        )
+                                        .clickable { onSelectLanguage(lang) }
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column {
+                                        Text(
+                                            text = lang.nativeLabel,
+                                            color = if (selected) colors.accent else colors.textPrimary,
+                                            fontSize = 15.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                        Text(
+                                            text = lang.code.uppercase() + if (lang.isRtl) " • RTL" else " • LTR",
+                                            color = colors.textSecondary,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                                        contentDescription = null,
+                                        tint = if (selected) colors.accent else colors.textSecondary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                             }
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        TextButton(onClick = onTestMessageSound) {
-                            Text(if (isAr) "🔊 النغمة" else "🔊 Chime", color = colors.accent, fontSize = 11.sp)
+                }
+            }
+
+            SettingsTab.SECURITY -> {
+                // Security Shield (NO External OTA)
+                LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Security,
+                                    contentDescription = null,
+                                    tint = EmeraldPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = if (isAr) "درع الحماية (Security Shield)" else "XYLORYN Security Shield",
+                                    color = colors.textPrimary,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            LiquidGlassPill(onClick = onRunSecurityAudit) {
+                                Text(
+                                    text = if (isAr) "فحص الآن" else "Scan Now",
+                                    color = colors.accent,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
-                        TextButton(onClick = onPingCar) {
-                            Text(if (isAr) "📡 Ping" else "📡 Ping", color = colors.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+
+                        if (securityAudit != null) {
+                            Text(
+                                text = if (isAr) "مستوى الحماية: ${securityAudit.scorePercent}% • ${securityAudit.scannedAt}"
+                                else "Protection Score: ${securityAudit.scorePercent}% • ${securityAudit.scannedAt}",
+                                color = if (securityAudit.scorePercent >= 80) EmeraldPrimary else colors.accent,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            securityAudit.checks.forEach { chk ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (chk.passed) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
+                                        contentDescription = null,
+                                        tint = if (chk.passed) EmeraldPrimary else Color(0xFFEF4444),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = if (isAr) chk.titleAr else chk.titleEn,
+                                            color = colors.textPrimary,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            text = if (isAr) chk.detailAr else chk.detailEn,
+                                            color = colors.textSecondary,
+                                            fontSize = 10.sp
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            Text(
+                                text = if (isAr) "اضغط فحص الآن للتحقق من سلامة الجلسة وتشفير الاتصال."
+                                else "Tap Scan Now to verify device integrity, TLS bridge, and biometric lock.",
+                                color = colors.textSecondary,
+                                fontSize = 12.sp
+                            )
                         }
                     }
                 }
-            }
-        }
 
-        // XYLORYN AI Agent (Gemini API Key)
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            val isAr = language == AppLanguage.AR
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
-                        contentDescription = null,
-                        tint = colors.accent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (isAr) "وكيل الذكاء الاصطناعي (Gemini API)" else "XYLORYN AI Agent (Gemini API)",
-                        color = colors.textPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Text(
-                    text = if (isAr) {
-                        if (geminiApiKey.isNotBlank()) "متصل بـ Gemini AI مع قاعدة المعرفة المحلية." else "اختياري: أضف مفتاح Gemini API لتفعيل الردود السحابية الذكية، أو اتركه فارغاً للعمل بالوكيل المحلي."
-                    } else {
-                        if (geminiApiKey.isNotBlank()) "Connected to Gemini AI + Local Knowledge DB." else "Optional: Paste your free Gemini API key for cloud intelligence, or leave empty to use the Local Knowledge DB Agent."
-                    },
-                    color = colors.textSecondary,
-                    fontSize = 11.sp
-                )
-                OutlinedTextField(
-                    value = apiKeyDraft,
-                    onValueChange = {
-                        apiKeyDraft = it
-                        apiKeySaved = false
-                    },
-                    label = { Text("Gemini API Key", fontSize = 12.sp) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    Button(
-                        onClick = {
-                            onUpdateGeminiApiKey(apiKeyDraft)
-                            apiKeySaved = true
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
-                    ) {
-                        Text(
-                            text = if (apiKeySaved) s.copiedLabel else s.accountSaveBtn,
-                            color = Color.White,
-                            fontSize = 12.sp
-                        )
-                    }
-                }
-            }
-        }
+                // Biometric Launch + App Passcode
+                LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Fingerprint,
+                                    contentDescription = null,
+                                    tint = colors.accent,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = if (isAr) "الدخول بالبصمة (Biometric Launch)" else "Biometric Launch",
+                                        color = colors.textPrimary,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (isAr) "طلب البصمة أو الوجه عند فتح التطبيق" else "Require fingerprint or face unlock on app launch",
+                                        color = colors.textSecondary,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = biometricEnabled,
+                                onCheckedChange = onToggleBiometric,
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color(0xFF1A1D24),
+                                    checkedTrackColor = colors.accent
+                                )
+                            )
+                        }
 
-        }
+                        HorizontalDivider(color = colors.cardBorder)
 
-        if (showSensitivePwdDialog) {
-            AlertDialog(
-                onDismissRequest = { showSensitivePwdDialog = false },
-                containerColor = colors.background,
-                title = {
-                    Text(
-                        text = if (isArSettings) "أدخل كلمة مرور التطبيق" else "Enter App Password",
-                        color = colors.textPrimary,
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = null,
+                                tint = colors.accent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (isAr) "رمز مرور التطبيق" else "App Passcode",
+                                color = colors.textPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                         OutlinedTextField(
-                            value = sensitivePwdInput,
+                            value = passcodeDraft,
                             onValueChange = {
-                                sensitivePwdInput = it
-                                sensitivePwdErr = null
+                                passcodeDraft = it
+                                passcodeSaved = false
                             },
-                            label = { Text(if (isArSettings) "كلمة المرور" else "App Password") },
-                            singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
+                            label = { Text(if (isAr) "كلمة المرور الاحتياطية" else "Fallback Passcode", fontSize = 11.sp) },
+                            singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        if (sensitivePwdErr != null) {
-                            Text(sensitivePwdErr!!, color = colors.accent, fontSize = 12.sp)
-                        }
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            if (sensitivePwdInput == appPasscode) {
-                                sensitiveUnlocked = true
-                                showSensitivePwdDialog = false
-                                sensitivePwdInput = ""
-                            } else {
-                                sensitivePwdErr = if (isArSettings) "كلمة المرور غير صحيحة" else "Incorrect password"
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
-                    ) {
-                        Text(if (isArSettings) "فتح" else "Unlock", color = Color.White)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showSensitivePwdDialog = false }) {
-                        Text(if (isArSettings) "إلغاء" else "Cancel", color = colors.textSecondary)
-                    }
-                }
-            )
-        }
-
-        OneUiSectionHeader(
-            title = if (isArSettings) "اللغة والخلفيات" else "Language & Wallpapers",
-            subtitle = if (isArSettings) "اللغات السبع، وخلفيات XYLORYN" else "7 languages & XYLORYN wallpapers"
-        )
-
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-
-                // Instant 7-Language Switcher (with RTL for Arabic)
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Language,
-                        contentDescription = null,
-                        tint = colors.accent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = s.languageSection,
-                        color = colors.textPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    AppLanguage.entries.forEach { lang ->
-                        LiquidGlassPill(
-                            selected = language == lang,
-                            onClick = { onSelectLanguage(lang) }
+                        Button(
+                            onClick = {
+                                onUpdateAppPasscode(passcodeDraft)
+                                passcodeSaved = true
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = lang.nativeLabel,
-                                color = if (language == lang) colors.accent else colors.textPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = if (language == lang) FontWeight.Bold else FontWeight.Medium
+                                text = if (passcodeSaved) (if (isAr) "تم تحديث الرمز ✓" else "Passcode Updated ✓")
+                                else (if (isAr) "حفظ الرمز" else "Save Passcode"),
+                                color = Color(0xFF1A1D24),
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
+                }
+            }
+
+            SettingsTab.NOTIFICATIONS -> {
+                // Web Sync & Alerts
+                LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MarkEmailRead,
+                                    contentDescription = null,
+                                    tint = colors.accent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column {
+                                    Text(
+                                        text = if (isAr) "إشعارات المزامنة السحابية" else "Cloud Sync Notifications",
+                                        color = colors.textPrimary,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (isAr) "القناة: $webChannelId" else "Channel: $webChannelId",
+                                        color = colors.textSecondary,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = webSyncEnabled,
+                                onCheckedChange = { onUpdateWebSync(it, webChannelId) },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color(0xFF1A1D24),
+                                    checkedTrackColor = colors.accent
+                                )
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            LiquidGlassPill(onClick = { showEditChannel = true }) {
+                                Text(
+                                    text = if (isAr) "تعديل القناة" else "Edit Channel",
+                                    color = colors.accent,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            LiquidGlassPill(onClick = onTestMessageSound) {
+                                Text(
+                                    text = if (isAr) "اختبار صوت الإشعار" else "Test Chime",
+                                    color = colors.accent,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(color = colors.cardBorder)
+
+                        // Web Remote Bridge & MQTT
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Wifi,
+                                    contentDescription = null,
+                                    tint = if (mqttState == MqttConnState.CONNECTED) EmeraldPrimary else colors.accent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column {
+                                    Text(
+                                        text = if (isAr) "التحكم عن بُعد عبر الويب (Web Remote)" else "Web Remote & MQTT Bridge",
+                                        color = colors.textPrimary,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "${mqttState.name} • $mqttBroker" + (lastPingMs?.let { " • ${it}ms" } ?: ""),
+                                        color = colors.textSecondary,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = webRemoteEnabled,
+                                onCheckedChange = { onUpdateWebRemote(it, pairCodeDraft) },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color(0xFF1A1D24),
+                                    checkedTrackColor = colors.accent
+                                )
+                            )
+                        }
+
+                        OutlinedTextField(
+                            value = pairCodeDraft,
+                            onValueChange = {
+                                pairCodeDraft = it
+                                pairCodeSaved = false
+                            },
+                            label = { Text(if (isAr) "رمز الاقتران للويب (Pairing Code)" else "Web Remote Pairing Code", fontSize = 11.sp) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = {
+                                    onUpdateWebRemote(webRemoteEnabled, pairCodeDraft.trim())
+                                    pairCodeSaved = true
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = if (pairCodeSaved) (if (isAr) "تم الحفظ ✓" else "Saved ✓")
+                                    else (if (isAr) "حفظ الرمز" else "Save Code"),
+                                    color = Color(0xFF1A1D24),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                )
+                            }
+                            Button(
+                                onClick = onPingCar,
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.cardBorder),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = if (isAr) "فحص الاتصال (Ping)" else "Ping Car",
+                                    color = colors.textPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     }
                 }
             }
-        }
 
-        // XYLORYN Wallpapers Gallery (inside Display, Themes & Wallpapers section)
-        SettingsWallpapersSection(
-            isAr = isArSettings,
-            appWallpaperKey = appWallpaperKey,
-            remoteWallpapers = remoteWallpapers,
-            onSelectAppWallpaper = onSelectAppWallpaper,
-            onSyncRemoteWallpapers = onSyncRemoteWallpapers
-        )
-
-        OneUiSectionHeader(
-            title = if (isArSettings) "الأمان والخصوصية والتحديثات" else "Security, Privacy & Updates",
-            subtitle = if (isArSettings) "البصمة، كلمة المرور، التحديثات، ودرع الحماية" else "Biometric lock, passcode, OTA & security shield"
-        )
-
-        // Security: Biometric Launch Lock
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Fingerprint,
-                        contentDescription = null,
-                        tint = colors.accent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = s.securitySettingsSection,
-                        color = colors.textPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = s.biometricGateToggle,
-                        color = colors.textPrimary,
-                        fontSize = 13.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Switch(
-                        checked = biometricEnabled,
-                        onCheckedChange = onToggleBiometric,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = colors.accent,
-                            uncheckedThumbColor = colors.textSecondary,
-                            uncheckedTrackColor = colors.glassSurface
-                        )
-                    )
-                }
-
-                val isArSec = language == AppLanguage.AR
-                Text(
-                    text = if (isArSec) "كلمة مرور التطبيق المنفصلة (بدلاً من PIN الموبايل)" else "Separate App Password (replaces device PIN)",
-                    color = colors.textSecondary,
-                    fontSize = 11.sp
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedTextField(
-                        value = passcodeDraft,
-                        onValueChange = {
-                            passcodeDraft = it
-                            passcodeSaved = false
-                        },
-                        label = { Text(if (isArSec) "كلمة المرور (4+ أحرف)" else "App Password (4+ chars)", fontSize = 11.sp) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.weight(1f)
-                    )
-                    Button(
-                        onClick = {
-                            if (passcodeDraft.trim().length >= 4) {
-                                onUpdateAppPasscode(passcodeDraft)
-                                passcodeSaved = true
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
+            SettingsTab.ABOUT_US -> {
+                LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        XylorynCompanyLogo(size = 86.dp)
                         Text(
-                            text = if (passcodeSaved) s.copiedLabel else s.accountSaveBtn,
-                            color = Color.White,
+                            text = "XYLORYN",
+                            color = colors.accent,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 2.sp
+                        )
+                        Text(
+                            text = "XYLORYN SUPER EDITION SP • v6.6.9",
+                            color = colors.textPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = if (isAr) {
+                                "منصة التحكم الذكي لسيارات XYLORYN الخارقة — دقة قياس لحظية، أمان متقدم، وتواصل سحابي متكامل."
+                            } else {
+                                "Flagship owner command platform for XYLORYN Supercars — real-time telemetry, precision control, and encrypted cloud connectivity."
+                            },
+                            color = colors.textSecondary,
                             fontSize = 12.sp
                         )
+
+                        HorizontalDivider(color = colors.cardBorder)
+
+                        // Vehicle Identification Summary
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Badge,
+                                    contentDescription = null,
+                                    tint = colors.accent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "VIN: $vinNumber",
+                                    color = colors.textPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                            LiquidGlassPill(
+                                onClick = {
+                                    clipboard.setText(AnnotatedString(vinNumber))
+                                    vinCopied = true
+                                }
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ContentCopy,
+                                        contentDescription = null,
+                                        tint = colors.accent,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = if (vinCopied) (if (isAr) "تم النسخ" else "Copied") else (if (isAr) "نسخ" else "Copy"),
+                                        color = colors.accent,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = if (isAr) "اللوحة: $plateNumber" else "Plate: $plateNumber",
+                                color = colors.textSecondary,
+                                fontSize = 11.sp
+                            )
+                            Text(
+                                text = if (isAr) "الضمان حتى: $warrantyUntil" else "Warranty: $warrantyUntil",
+                                color = colors.textSecondary,
+                                fontSize = 11.sp
+                            )
+                        }
                     }
                 }
             }
-        }
 
+            SettingsTab.CONTACT_US -> {
+                LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(colors.accentSoft),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SupportAgent,
+                                    contentDescription = null,
+                                    tint = colors.accent,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = if (isAr) "فريق دعم XYLORYN" else "XYLORYN Owner Concierge",
+                                    color = colors.textPrimary,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (isAr) "متاح على مدار الساعة لخدمة الملاك" else "24/7 Priority Supercar Support",
+                                    color = colors.textSecondary,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
 
-        // XYLORYN Wallpapers Gallery
-        SettingsWallpapersSection(
-            isAr = isArSettings,
-            appWallpaperKey = appWallpaperKey,
-            remoteWallpapers = remoteWallpapers,
-            onSelectAppWallpaper = onSelectAppWallpaper,
-            onSyncRemoteWallpapers = onSyncRemoteWallpapers
-        )
+                        HorizontalDivider(color = colors.cardBorder)
 
-        // External OTA Update Checker & Security Shield
-        SettingsSecurityOtaSection(
-            isAr = isArSettings,
-            otaManifestUrl = otaManifestUrl,
-            otaResult = otaResult,
-            isCheckingOta = isCheckingOta,
-            securityAudit = securityAudit,
-            onCheckExternalOta = onCheckExternalOta,
-            onRunSecurityAudit = onRunSecurityAudit
-        )
+                        Text(
+                            text = "support@xyloryn.com",
+                            color = colors.accent,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (isAr) "مركز الخدمة المعتمد: $serviceCenter" else "Authorized Hub: $serviceCenter",
+                            color = colors.textSecondary,
+                            fontSize = 12.sp
+                        )
 
-        OneUiSectionHeader(
-            title = if (isArSettings) "حول XYLORYN" else "About XYLORYN",
-            subtitle = if (isArSettings) "الهوية الرسمية والمعلومات التقنية" else "Brand identity & technical specifications"
-        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Button(
+                                onClick = {
+                                    val intent = Intent(Intent.ACTION_SENDTO).apply {
+                                        data = Uri.parse("mailto:support@xyloryn.com")
+                                        putExtra(Intent.EXTRA_SUBJECT, "XYLORYN Owner Support ($vinNumber)")
+                                    }
+                                    runCatching { context.startActivity(intent) }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Email,
+                                    contentDescription = null,
+                                    tint = Color(0xFF1A1D24),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (isAr) "إرسال بريد" else "Email Us",
+                                    color = Color(0xFF1A1D24),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                )
+                            }
 
-        // Company Identity + Technical Notice (Unified One UI Card)
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                XylorynCompanyLogo(
-                    modifier = Modifier.size(56.dp),
-                    contentDescription = s.brandName
-                )
-                Spacer(modifier = Modifier.width(14.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        text = s.aboutCompanyTitle,
-                        color = colors.textPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = s.companySlogan,
-                        color = colors.accent,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.2.sp
-                    )
-                    Text(
-                        text = s.aboutCompanyDesc,
-                        color = colors.textSecondary,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp
-                    )
-                }
-                }
-
-                HorizontalDivider(color = colors.subtleDivider)
-
-                // Technical & Hardware Notice
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Info,
-                        contentDescription = null,
-                        tint = colors.textSecondary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = s.techNoticeTitle,
-                        color = colors.textPrimary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Text(
-                    text = s.techNoticeBody,
-                    color = colors.textSecondary,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp
-                )
+                            Button(
+                                onClick = {
+                                    clipboard.setText(AnnotatedString("support@xyloryn.com"))
+                                    Toast.makeText(
+                                        context,
+                                        if (isAr) "تم نسخ البريد الإلكتروني" else "Email copied",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.cardBorder),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = null,
+                                    tint = colors.textPrimary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (isAr) "نسخ البريد" else "Copy Email",
+                                    color = colors.textPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 
-    if (showEditAccount) {
-        var draftName by remember(ownerName) { mutableStateOf(ownerName) }
-        var draftEmail by remember(ownerEmail) { mutableStateOf(ownerEmail) }
+    // Dialog: Unlock Sensitive Settings
+    if (showSensitivePwdDialog) {
         AlertDialog(
-            onDismissRequest = { showEditAccount = false },
-            containerColor = colors.glassElevated,
+            onDismissRequest = { showSensitivePwdDialog = false },
+            containerColor = colors.cardBg,
             title = {
                 Text(
-                    text = s.accountSection,
+                    text = if (isAr) "تأكيد كلمة المرور" else "Verify App Passcode",
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
-                        value = draftName,
-                        onValueChange = { draftName = it },
-                        label = { Text(s.accountNameLabel) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        value = sensitivePwdInput,
+                        onValueChange = {
+                            sensitivePwdInput = it
+                            sensitivePwdErr = null
+                        },
+                        visualTransformation = PasswordVisualTransformation(),
+                        label = { Text(if (isAr) "أدخل الرمز" else "Enter Passcode") },
+                        singleLine = true
+                    )
+                    sensitivePwdErr?.let { err ->
+                        Text(text = err, color = Color(0xFFEF4444), fontSize = 11.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (sensitivePwdInput == appPasscode) {
+                            sensitiveUnlocked = true
+                            sensitivePwdInput = ""
+                            showSensitivePwdDialog = false
+                        } else {
+                            sensitivePwdErr = if (isAr) "رمز غير صحيح" else "Incorrect passcode"
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
+                ) {
+                    Text(if (isAr) "تأكيد" else "Unlock", color = Color(0xFF1A1D24))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSensitivePwdDialog = false }) {
+                    Text(if (isAr) "إلغاء" else "Cancel", color = colors.textSecondary)
+                }
+            }
+        )
+    }
+
+    // Dialog: Edit Account
+    if (showEditAccount) {
+        var nameDraft by remember(ownerName) { mutableStateOf(ownerName) }
+        var emailDraft by remember(ownerEmail) { mutableStateOf(ownerEmail) }
+        AlertDialog(
+            onDismissRequest = { showEditAccount = false },
+            containerColor = colors.cardBg,
+            title = {
+                Text(
+                    text = if (isAr) "تعديل حساب المالك" else "Edit Owner Profile",
+                    color = colors.textPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = nameDraft,
+                        onValueChange = { nameDraft = it },
+                        label = { Text(if (isAr) "الاسم" else "Name") },
+                        singleLine = true
                     )
                     OutlinedTextField(
-                        value = draftEmail,
-                        onValueChange = { draftEmail = it },
-                        label = { Text(s.accountEmailLabel) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        value = emailDraft,
+                        onValueChange = { emailDraft = it },
+                        label = { Text(if (isAr) "البريد الإلكتروني" else "Email") },
+                        singleLine = true
                     )
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        onUpdateProfile(draftName, draftEmail)
+                        onUpdateProfile(nameDraft.trim(), emailDraft.trim())
                         showEditAccount = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
                 ) {
-                    Text(s.accountSaveBtn, color = Color.White)
+                    Text(if (isAr) "حفظ" else "Save", color = Color(0xFF1A1D24))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showEditAccount = false }) {
-                    Text(s.closeLabel, color = colors.textSecondary)
+                    Text(if (isAr) "إلغاء" else "Cancel", color = colors.textSecondary)
                 }
             }
         )
     }
 
+    // Dialog: Edit Cloud Channel
     if (showEditChannel) {
-        var draftChannel by remember(webChannelId) { mutableStateOf(webChannelId) }
+        var chDraft by remember(webChannelId) { mutableStateOf(webChannelId) }
         AlertDialog(
             onDismissRequest = { showEditChannel = false },
-            containerColor = colors.glassElevated,
+            containerColor = colors.cardBg,
             title = {
                 Text(
-                    text = s.webSyncSection,
+                    text = if (isAr) "قناة المزامنة السحابية" else "Cloud Sync Channel",
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 OutlinedTextField(
-                    value = draftChannel,
-                    onValueChange = { draftChannel = it },
-                    label = { Text(s.webChannelLabel) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    value = chDraft,
+                    onValueChange = { chDraft = it },
+                    label = { Text(if (isAr) "معرّف القناة" else "Channel ID") },
+                    singleLine = true
                 )
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        onUpdateWebSync(webSyncEnabled, draftChannel)
+                        onUpdateWebSync(webSyncEnabled, chDraft.trim())
                         showEditChannel = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
                 ) {
-                    Text(s.accountSaveBtn, color = Color.White)
+                    Text(if (isAr) "حفظ" else "Save", color = Color(0xFF1A1D24))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showEditChannel = false }) {
-                    Text(s.closeLabel, color = colors.textSecondary)
+                    Text(if (isAr) "إلغاء" else "Cancel", color = colors.textSecondary)
                 }
             }
         )
     }
+
+    // Dialog: Link Google / Apple Account
     pendingAuthProvider?.let { provider ->
-        var authName by remember(ownerName) { mutableStateOf(ownerName) }
-        var authEmail by remember(ownerEmail) {
-            mutableStateOf(
-                if (provider == LinkedAuthProvider.GOOGLE) "kareem.xyloryn@gmail.com"
-                else "kareem.xyloryn@privaterelay.appleid.com"
-            )
-        }
+        var linkEmail by remember { mutableStateOf(ownerEmail) }
+        var linkName by remember { mutableStateOf(ownerName) }
         AlertDialog(
             onDismissRequest = { pendingAuthProvider = null },
-            containerColor = colors.glassElevated,
+            containerColor = colors.cardBg,
             title = {
                 Text(
-                    text = if (isArSettings) "ربط حساب ${provider.label}" else "Link ${provider.label} Account",
+                    text = if (isAr) "ربط حساب ${provider.name}" else "Link ${provider.name} Account",
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = if (isArSettings) "أدخل بيانات حساب ${provider.label} لحفظ ملف السيارة والمفتاح الرقمي:"
-                        else "Confirm your ${provider.label} account details to sync your XYLORYN profile:",
-                        color = colors.textSecondary,
-                        fontSize = 12.sp
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = linkName,
+                        onValueChange = { linkName = it },
+                        label = { Text(if (isAr) "الاسم" else "Display Name") },
+                        singleLine = true
                     )
                     OutlinedTextField(
-                        value = authName,
-                        onValueChange = { authName = it },
-                        label = { Text(s.accountNameLabel) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = authEmail,
-                        onValueChange = { authEmail = it },
-                        label = { Text(s.accountEmailLabel) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        value = linkEmail,
+                        onValueChange = { linkEmail = it },
+                        label = { Text(if (isAr) "البريد الإلكتروني" else "Email") },
+                        singleLine = true
                     )
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        onLinkAuthAccount(provider, authName, authEmail)
+                        onLinkAuthAccount(provider, linkEmail.trim(), linkName.trim())
                         pendingAuthProvider = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
                 ) {
-                    Text(if (isArSettings) "ربط الحساب" else "Link Account", color = Color.White)
+                    Text(if (isAr) "ربط" else "Link", color = Color(0xFF1A1D24))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingAuthProvider = null }) {
-                    Text(s.closeLabel, color = colors.textSecondary)
+                    Text(if (isAr) "إلغاء" else "Cancel", color = colors.textSecondary)
                 }
             }
         )
-    }
-
-}
-
-@Composable
-private fun OneUiSectionHeader(
-    title: String,
-    subtitle: String
-) {
-    val colors = LocalXylorynColors.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp, start = 4.dp, end = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Text(
-            text = title,
-            color = colors.accent,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.4.sp
-        )
-        Text(
-            text = subtitle,
-            color = colors.textSecondary,
-            fontSize = 11.sp
-        )
-    }
-}
-
-@Composable
-private fun OneUiOverviewRow(
-    icon: ImageVector,
-    iconBg: Color,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit
-) {
-    val colors = LocalXylorynColors.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(11.dp))
-                .background(iconBg),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                color = colors.textPrimary,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = subtitle,
-                color = colors.textSecondary,
-                fontSize = 11.sp
-            )
-        }
     }
 }

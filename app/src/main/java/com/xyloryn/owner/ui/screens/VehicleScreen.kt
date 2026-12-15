@@ -424,34 +424,7 @@ fun VehicleScreen(
             }
         }
 
-        // Service Timeline (without XYLORYN PAY)
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Build, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (isAr) "جدول الصيانة" else "Service Timeline",
-                        color = colors.textPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                serviceRecords.forEach { rec ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(if (isAr) rec.titleAr else rec.titleEn, color = colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            Text(if (isAr) rec.statusAr else rec.statusEn, color = colors.textSecondary, fontSize = 11.sp)
-                        }
-                        Icon(Icons.Rounded.Info, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
-                    }
-                }
-            }
-        }
+
 
         // Wear & Tear Monitor
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -488,58 +461,7 @@ fun VehicleScreen(
             }
         }
 
-        // Digital Glovebox
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Description, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (isAr) "صندوق الوثائق الرقمي" else "Digital Glovebox Vault",
-                            color = colors.textPrimary,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    LiquidGlassPill(onClick = { gloveboxUnlocked = !gloveboxUnlocked }) {
-                        Text(
-                            text = if (gloveboxUnlocked) (if (isAr) "قفل" else "Lock") else (if (isAr) "فتح الوثائق" else "Unlock"),
-                            color = colors.accent,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-                if (!gloveboxUnlocked) {
-                    Text(
-                        text = if (isAr) "الوثائق مشفرة — اضغط «فتح الوثائق» لعرض الرخصة والتأمين والضمان"
-                        else "Encrypted vault — tap Unlock to view Registration, Insurance & Warranty",
-                        color = colors.textSecondary,
-                        fontSize = 11.sp
-                    )
-                } else {
-                    gloveboxDocs.forEachIndexed { idx, doc ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(if (isAr) doc.titleAr else doc.titleEn, color = colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                Text(doc.docNumber, color = colors.textSecondary, fontSize = 11.sp)
-                            }
-                            Text(doc.expiryLabel, color = Color(0xFF10B981), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        if (idx < gloveboxDocs.lastIndex) HorizontalDivider(color = colors.subtleDivider)
-                    }
-                }
-            }
-        }
+
 
         // Vehicle Specifications
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {

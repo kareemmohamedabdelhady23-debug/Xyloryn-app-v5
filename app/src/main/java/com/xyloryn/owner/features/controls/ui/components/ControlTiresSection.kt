@@ -188,7 +188,7 @@ private fun TransparentTopDownCarCanvas(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xFF0A0D13))
+            .background(Color(0xFF1D2028))
     ) {
         Image(
             painter = painterResource(id = R.drawable.car_top_transparent),

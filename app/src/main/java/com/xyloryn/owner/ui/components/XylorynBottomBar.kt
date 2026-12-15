@@ -43,9 +43,9 @@ fun XylorynBottomBar(
     modifier: Modifier = Modifier
 ) {
     val s = LocalStrings.current
-    val barBg = Color(0xFF0B0D12)
-    val activeColor = Color(0xFFF59E0B)
-    val inactiveColor = Color(0xFF8E95A5)
+    val barBg = Color(0xFF161920)
+    val activeColor = Color(0xFFE6C875) // Light Gold
+    val inactiveColor = Color(0xFF9BA3B4)
 
     Column(
         modifier = modifier
@@ -53,7 +53,7 @@ fun XylorynBottomBar(
             .background(barBg)
             .navigationBarsPadding()
     ) {
-        HorizontalDivider(color = Color(0x1FFFFFFF), thickness = 0.75.dp)
+        HorizontalDivider(color = Color(0x2EE6C875), thickness = 0.75.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()

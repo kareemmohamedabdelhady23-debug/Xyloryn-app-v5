@@ -197,62 +197,78 @@ fun ControlsScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(210.dp)
+                        .height(190.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(Color(0xFF0A0D13)),
+                        .background(colors.background),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.car_top_transparent),
-                        contentDescription = "XYLORYN Cabin Control",
-                        contentScale = ContentScale.Fit,
+                        painter = painterResource(id = R.drawable.car_side_1),
+                        contentDescription = "XYLORYN Supercar Studio",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 36.dp, vertical = 6.dp)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        colors.glassElevated.copy(alpha = 0.55f),
+                                        Color.Transparent,
+                                        colors.glassElevated.copy(alpha = 0.88f)
+                                    )
+                                )
+                            )
                     )
 
-                    // Interactive Lock Pill on Car
-                    LiquidGlassPill(
-                        selected = status.doorsLocked,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onToggleLock()
-                        },
-                        modifier = Modifier.align(Alignment.CenterStart).padding(start = 10.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.BottomCenter)
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = if (status.doorsLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                                contentDescription = null,
-                                tint = if (status.doorsLocked) Color(0xFF10B981) else Color(0xFFF59E0B),
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
+                        LiquidGlassPill(
+                            selected = status.doorsLocked,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onToggleLock()
+                            }
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = if (status.doorsLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                                    contentDescription = null,
+                                    tint = if (status.doorsLocked) Color(0xFF10B981) else colors.accent,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = if (status.doorsLocked) (if (isAr) "الأبواب مقفلة" else "Doors Locked") else (if (isAr) "الأبواب مفتوحة" else "Doors Open"),
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+
+                        LiquidGlassPill(
+                            selected = status.trunkOpen,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onToggleTrunk()
+                            }
+                        ) {
                             Text(
-                                text = if (status.doorsLocked) (if (isAr) "الأبواب" else "Doors") else (if (isAr) "مفتوح" else "Open"),
-                                color = Color.White,
+                                text = if (status.trunkOpen) (if (isAr) "إغلاق الشنطة" else "Close Trunk")
+                                else (if (isAr) "فتح الشنطة" else "Open Trunk"),
+                                color = if (status.trunkOpen) colors.accent else Color.White,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
-                    }
-
-                    // Interactive Trunk Pill on Rear
-                    LiquidGlassPill(
-                        selected = status.trunkOpen,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onToggleTrunk()
-                        },
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 14.dp)
-                    ) {
-                        Text(
-                            text = if (status.trunkOpen) (if (isAr) "إغلاق الشنطة" else "Close trunk")
-                            else (if (isAr) "فتح الشنطة" else "Open trunk"),
-                            color = if (status.trunkOpen) colors.accent else Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
                     }
                 }
 

@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XYLORYN Supercar • Web Remote Test Console</title>
+  <style>
+    :root {
+      --bg: #1A1D24;
+      --card: #232730;
+      --border: #333845;
+      --gold: #E6C875;
+      --gold-glow: #F6DFA0;
+      --text: #F4F5F7;
+      --muted: #9AA0AE;
+      --green: #10B981;
+      --red: #EF4444;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top right, rgba(230,200,117,0.10), transparent 45%), var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 16px 48px;
+    }
+    .container { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    .header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 18px 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .badge-x {
+      width: 46px; height: 46px; border-radius: 50%;
+      background: linear-gradient(135deg, #2D323E, #161920);
+      border: 2px solid var(--gold);
+      display: grid; place-items: center; font-weight: 900; font-size: 20px; color: var(--gold);
+      box-shadow: 0 0 18px rgba(230,200,117,0.22);
+    }
+    .brand h1 { margin: 0; font-size: 20px; letter-spacing: 1.5px; color: var(--gold); }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .pair-box { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    input[type="text"], input[type="number"], select {
+      background: #161920; border: 1px solid var(--border); color: var(--text);
+      padding: 9px 12px; border-radius: 10px; font-size: 13px; outline: none;
+    }
+    input:focus { border-color: var(--gold); }
+    .btn {
+      background: var(--gold); color: #1A1D24; border: none; border-radius: 10px;
+      padding: 9px 15px; font-weight: 700; font-size: 13px; cursor: pointer; transition: 0.18s;
+    }
+    .btn:hover { background: var(--gold-glow); transform: translateY(-1px); }
+    .btn-ghost {
+      background: #2C313C; color: var(--text); border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { border-color: var(--gold); color: var(--gold); background: #2C313C; }
+    .btn-danger { background: rgba(239,68,68,0.18); color: #FCA5A5; border: 1px solid rgba(239,68,68,0.45); }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+      font-size: 12px; font-weight: 600; background: rgba(16,185,129,0.12); color: var(--green);
+      border: 1px solid rgba(16,185,129,0.35);
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 18px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .card h2 { margin: 0; font-size: 15px; color: var(--gold); letter-spacing: 0.4px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .log {
+      background: #13161C; border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+      max-height: 220px; overflow-y: auto; color: #D1D5DB; line-height: 1.5;
+    }
+    .muted { font-size: 12px; color: var(--muted); }
+    .temp-val { font-size: 26px; font-weight: 800; color: var(--gold); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="brand">
+        <div class="badge-x">X</div>
+        <div>
+          <h1>XYLORYN SUPER EDITION SP</h1>
+          <p>Connected Web Remote &amp; Telemetry Test Console • v6.6.9</p>
+        </div>
+      </div>
+      <div class="pair-box">
+        <input id="pairCode" type="text" value="XYL-8492" placeholder="Pairing Code (e.g. XYL-8492)" />
+        <button class="btn" onclick="connectTelemetry()">Connect Live</button>
+        <span id="connStatus" class="status-pill">● Ready</span>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- Quick Commands -->
+      <div class="card">
+        <h2>1. Vehicle Access &amp; Powertrain</h2>
+        <div class="row">
+          <button class="btn" onclick="sendCmd('LOCK', {on:true})">🔒 Lock Doors</button>
+          <button class="btn btn-ghost" onclick="sendCmd('LOCK', {on:false})">🔓 Unlock Doors</button>
+        </div>
+        <div class="row">
+          <button class="btn" onclick="sendCmd('ENGINE', {on:true})">⚡ Start Engine</button>
+          <button class="btn btn-ghost" onclick="sendCmd('ENGINE', {on:false})">⏹ Stop Engine</button>
+        </div>
+        <div class="row">
+          <button class="btn btn-ghost" onclick="sendCmd('TRUNK', {on:true})">🧳 Open Trunk</button>
+          <button class="btn btn-danger" onclick="sendCmd('ALARM', {on:true})">🚨 Trigger Alarm</button>
+        </div>
+        <div class="muted">Publishes JSON commands to <code>ntfy.sh/xyloryn-remote-&lt;CODE&gt;</code></div>
+      </div>
+
+      <!-- Climate & Lighting -->
+      <div class="card">
+        <h2>2. Climate &amp; Ambient Studio</h2>
+        <div class="row" style="justify-content: space-between;">
+          <span class="muted">Cabin Target Temperature</span>
+          <span class="temp-val"><span id="tempLabel">21</span>°C</span>
+        </div>
+        <input id="tempSlider" type="range" min="16" max="30" value="21"
+          oninput="document.getElementById('tempLabel').textContent = this.value" />
+        <div class="row">
+          <button class="btn" onclick="sendCmd('CLIMATE', {on:true, temp: Number(document.getElementById('tempSlider').value)})">❄️ Set Climate</button>
+          <button class="btn btn-ghost" onclick="sendCmd('HEADLIGHTS', {on:true})">💡 Flash Lights</button>
+        </div>
+        <div class="row">
+          <label class="muted">Ambient Gold/RGB:</label>
+          <input id="rgbPicker" type="color" value="#E6C875" />
+          <button class="btn btn-ghost" onclick="sendCmd('AMBIENT', {on:true, color: document.getElementById('rgbPicker').value})">Apply Glow</button>
+        </div>
+      </div>
+
+      <!-- TPMS Tire Telemetry Simulator -->
+      <div class="card">
+        <h2>3. Tire Telemetry Test (App Sync)</h2>
+        <div class="row">
+          <select id="tirePos">
+            <option value="FL">Front Left (FL)</option>
+            <option value="FR">Front Right (FR)</option>
+            <option value="RL">Rear Left (RL)</option>
+            <option value="RR">Rear Right (RR)</option>
+          </select>
+          <input id="tirePsi" type="number" min="0" max="60" value="35" style="width:90px" />
+          <span class="muted">PSI</span>
+        </div>
+        <div class="row">
+          <button class="btn" onclick="sendTireTelemetry(false)">Send Normal PSI</button>
+          <button class="btn btn-danger" onclick="sendTireTelemetry(true)">Simulate Puncture</button>
+        </div>
+        <div class="muted">Sends <code>TIRE_STATUS</code> to <code>ntfy.sh/xyloryn-telemetry-&lt;CODE&gt;</code></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content: space-between;">
+        <h2 style="margin:0;">4. Live Protocol Log</h2>
+        <button class="btn btn-ghost" onclick="document.getElementById('logBox').innerHTML=''">Clear Log</button>
+      </div>
+      <div id="logBox" class="log">Waiting for commands or telemetry...</div>
+    </div>
+  </div>
+
+  <script>
+    let evtSource = null;
+
+    function code() {
+      return (document.getElementById("pairCode").value || "XYL-8492")
+        .trim().toUpperCase().replace(/[^A-Z0-9-]/g, "") || "XYL-8492";
+    }
+
+    function appendLog(msg) {
+      const box = document.getElementById("logBox");
+      const time = new Date().toLocaleTimeString();
+      box.innerHTML = `[${time}] ${msg}<br/>` + box.innerHTML;
+    }
+
+    async function sendCmd(cmd, extra = {}) {
+      const c = code();
+      const payload = { cmd, source: "WEB", ...extra, ts: Date.now() };
+      appendLog(`→ Sending to <b>xyloryn-remote-${c}</b>: ${JSON.stringify(payload)}`);
+      try {
+        const res = await fetch(`https://ntfy.sh/xyloryn-remote-${c}`, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain; charset=utf-8", "Title": "XYLORYN_CMD" },
+          body: JSON.stringify(payload)
+        });
+        appendLog(res.ok ? `✓ Command <b>${cmd}</b> delivered (HTTP ${res.status})` : `⚠ HTTP ${res.status}`);
+      } catch (e) {
+        appendLog(`✕ Network error: ${e.message}`);
+      }
+    }
+
+    async function sendTireTelemetry(punctured) {
+      const c = code();
+      const tire = document.getElementById("tirePos").value;
+      const psi = punctured ? 19 : Number(document.getElementById("tirePsi").value || 35);
+      const payload = {
+        eventType: "TIRE_STATUS",
+        tire,
+        psi,
+        fillPercent: Math.min(100, Math.max(0, Math.round((psi * 100) / 36))),
+        punctured
+      };
+      appendLog(`→ Telemetry to <b>xyloryn-telemetry-${c}</b>: ${JSON.stringify(payload)}`);
+      try {
+        const res = await fetch(`https://ntfy.sh/xyloryn-telemetry-${c}`, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain; charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        appendLog(res.ok ? `✓ Telemetry sent (HTTP ${res.status})` : `⚠ HTTP ${res.status}`);
+      } catch (e) {
+        appendLog(`✕ Network error: ${e.message}`);
+      }
+    }
+
+    function connectTelemetry() {
+      const c = code();
+      if (evtSource) evtSource.close();
+      const status = document.getElementById("connStatus");
+      status.textContent = `● Listening (${c})`;
+      evtSource = new EventSource(`https://ntfy.sh/xyloryn-telemetry-${c}/sse`);
+      evtSource.onmessage = (ev) => {
+        appendLog(`← Live Telemetry: ${ev.data}`);
+      };
+      evtSource.onerror = () => {
+        status.textContent = `● Reconnecting (${c})...`;
+      };
+      appendLog(`Subscribed to live SSE stream on <b>xyloryn-telemetry-${c}</b>`);
+    }
+  </script>
+</body>
+</html>

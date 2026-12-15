@@ -298,19 +298,6 @@ class MainActivity : FragmentActivity() {
                                     )
                                 }
                             ) { innerPadding ->
-                                val wallpaperRes = when (uiState.appWallpaperKey) {
-                                    "wp_xyloryn_mountain" -> R.drawable.wp_xyloryn_mountain
-                                    "wp_xyloryn_coastal" -> R.drawable.wp_xyloryn_coastal
-                                    "wp_xyloryn_forest" -> R.drawable.wp_xyloryn_forest
-                                    "wp_xyloryn_valley" -> R.drawable.wp_xyloryn_valley
-                                    "top_transparent" -> R.drawable.car_top_transparent
-                                    "front" -> R.drawable.car_front
-                                    "angle1" -> R.drawable.car_angle_45_1
-                                    "angle3" -> R.drawable.car_angle_45_3
-                                    "side" -> R.drawable.car_side_1
-                                    "rear" -> R.drawable.car_rear
-                                    else -> null
-                                }
                                 Box(modifier = Modifier.fillMaxSize()) {
                                 AnimatedContent(
                                     targetState = uiState.activeTab,
@@ -496,30 +483,6 @@ class MainActivity : FragmentActivity() {
                                             contentPadding = innerPadding
                                         )
                                     }
-                                }
-                                val remoteWp = if (uiState.appWallpaperKey.startsWith("remote_")) {
-                                    val targetId = uiState.appWallpaperKey.removePrefix("remote_")
-                                    uiState.remoteWallpapers.firstOrNull { it.id == targetId }
-                                } else null
-                                val remoteBmp = remember(remoteWp?.localPath) {
-                                    remoteWp?.let { runCatching { BitmapFactory.decodeFile(it.localPath) }.getOrNull() }
-                                }
-                                if (remoteBmp != null) {
-                                    Image(
-                                        bitmap = remoteBmp.asImageBitmap(),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        alpha = if (colors.isDark) 0.14f else 0.09f,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                } else if (wallpaperRes != null) {
-                                    Image(
-                                        painter = painterResource(id = wallpaperRes),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        alpha = if (colors.isDark) 0.14f else 0.09f,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
                                 }
                                 }
                             }
