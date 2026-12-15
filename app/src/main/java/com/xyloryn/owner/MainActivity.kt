@@ -73,6 +73,7 @@ import com.xyloryn.owner.model.BottomTab
 import com.xyloryn.owner.ui.components.XylorynBottomBar
 import com.xyloryn.owner.ui.screens.AiScreen
 import com.xyloryn.owner.ui.screens.BiometricLockScreen
+import com.xyloryn.owner.ui.screens.OnboardingTermsScreen
 import com.xyloryn.owner.ui.screens.ControlsScreen
 import com.xyloryn.owner.ui.screens.HomeScreen
 import com.xyloryn.owner.ui.screens.SettingsScreen
@@ -129,6 +130,13 @@ class MainActivity : FragmentActivity() {
                     }
 
                     when {
+                        !uiState.hasAcceptedTerms -> {
+                            OnboardingTermsScreen(
+                                language = uiState.language,
+                                onAcceptAndContinue = viewModel::acceptTermsV7
+                            )
+                        }
+
                         !uiState.isUnlocked -> {
                             BiometricLockScreen(
                                 language = uiState.language,

@@ -1,7 +1,12 @@
 package com.xyloryn.owner.ui.screens
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
 import android.content.pm.PackageManager
-import androidx.compose.foundation.Canvas
+import android.location.LocationManager
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,6 +34,7 @@ import androidx.compose.material.icons.rounded.DirectionsTransit
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TurnRight
 import androidx.compose.material.icons.rounded.VolumeOff
@@ -42,7 +48,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,19 +58,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.GoogleMap
@@ -77,6 +81,7 @@ import com.xyloryn.owner.domain.model.TripRoutePreset
 import com.xyloryn.owner.model.AppLanguage
 import com.xyloryn.owner.ui.theme.LocalXylorynColors
 
+@SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun MapScreen(
     language: AppLanguage,
@@ -90,10 +95,35 @@ fun MapScreen(
     val context = LocalContext.current
     val isAr = language == AppLanguage.AR
 
-    var selectedMode by remember { mutableIntStateOf(0) } // 0 = Car, 1 = Transit, 2 = Bike, 3 = Walk
+    var selectedMode by remember { mutableIntStateOf(0) }
     var audioMuted by remember { mutableStateOf(false) }
     var showDestinationDialog by remember { mutableStateOf(false) }
     var destInput by remember(plan.destinationName) { mutableStateOf(plan.destinationName) }
+
+    var userLat by remember { mutableDoubleStateOf(30.0444) }
+    var userLng by remember { mutableDoubleStateOf(31.2357) }
+    var hasLiveGps by remember { mutableStateOf(false) }
+    var mapRefreshTick by remember { mutableIntStateOf(0) }
+
+    fun refreshLiveLocation() {
+        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) return
+        runCatching {
+            val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return@runCatching
+            val loc = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                ?: lm.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER)
+            if (loc != null) {
+                userLat = loc.latitude
+                userLng = loc.longitude
+                hasLiveGps = true
+                mapRefreshTick++
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) { refreshLiveLocation() }
 
     val hasMapsApiKey = remember {
         runCatching {
@@ -103,9 +133,9 @@ fun MapScreen(
         }.getOrDefault(false)
     }
 
-    val originLatLng = remember { LatLng(30.0444, 31.2357) }
-    val destLatLng = remember(plan.endX, plan.endY) {
-        LatLng(30.0444 + (plan.endY - 0.5) * 0.12, 31.2357 + (plan.endX - 0.5) * 0.12)
+    val originLatLng = LatLng(userLat, userLng)
+    val destLatLng = remember(userLat, userLng, plan.endX, plan.endY) {
+        LatLng(userLat + (plan.endY - 0.5) * 0.04, userLng + (plan.endX - 0.5) * 0.04)
     }
 
     val baseEta = plan.etaMin.coerceAtLeast(8)
@@ -120,139 +150,202 @@ fun MapScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0C1018))
+            .background(colors.background)
             .padding(bottom = contentPadding.calculateBottomPadding())
     ) {
-        // Dark Map Canvas (Real Google Map when API key exists, or sleek dark route vector map)
         if (hasMapsApiKey) {
             val cameraState = rememberCameraPositionState {
-                position = CameraPosition.fromLatLngZoom(originLatLng, 12.5f)
+                position = CameraPosition.fromLatLngZoom(originLatLng, 14f)
             }
             GoogleMap(
                 modifier = Modifier.fillMaxSize(),
                 cameraPositionState = cameraState,
-                properties = MapProperties(isTrafficEnabled = true),
-                uiSettings = MapUiSettings(zoomControlsEnabled = false, compassEnabled = false)
+                properties = MapProperties(isMyLocationEnabled = hasLiveGps),
+                uiSettings = MapUiSettings(zoomControlsEnabled = false, myLocationButtonEnabled = false)
             ) {
-                Marker(state = MarkerState(position = originLatLng), title = "XYLORYN")
-                Marker(state = MarkerState(position = destLatLng), title = plan.destinationName)
+                Marker(
+                    state = MarkerState(position = originLatLng),
+                    title = if (isAr) "موقعي الحالي" else "My Live Location"
+                )
+                Marker(
+                    state = MarkerState(position = destLatLng),
+                    title = plan.destinationName
+                )
                 Polyline(
                     points = listOf(originLatLng, destLatLng),
-                    color = Color(0xFF2563EB),
+                    color = colors.accent,
                     width = 12f
                 )
             }
         } else {
-            DarkVectorNavigationCanvas(modifier = Modifier.fillMaxSize())
+            // Real Interactive OpenStreetMap Dark Map via Leaflet WebView
+            val leafletHtml = remember(userLat, userLng, destLatLng.latitude, destLatLng.longitude, plan.destinationName, mapRefreshTick) {
+                """
+                <!DOCTYPE html>
+                <html>
+                <head>
+                  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+                  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+                  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+                  <style>
+                    html, body, #map { margin:0; padding:0; width:100%; height:100%; background:#1A1D24; }
+                    .leaflet-control-attribution { display:none; }
+                  </style>
+                </head>
+                <body>
+                  <div id="map"></div>
+                  <script>
+                    var map = L.map('map', { zoomControl: false }).setView([$userLat, $userLng], 14);
+                    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                      maxZoom: 19
+                    }).addTo(map);
+                    var userMarker = L.circleMarker([$userLat, $userLng], {
+                      radius: 9, color: '#FFFFFF', weight: 3, fillColor: '#E6C875', fillOpacity: 1
+                    }).addTo(map).bindPopup('My Location');
+                    var carMarker = L.circleMarker([${destLatLng.latitude}, ${destLatLng.longitude}], {
+                      radius: 9, color: '#E6C875', weight: 3, fillColor: '#10B981', fillOpacity: 1
+                    }).addTo(map).bindPopup('${plan.destinationName.replace("'", "")}');
+                    L.polyline([[$userLat, $userLng], [${destLatLng.latitude}, ${destLatLng.longitude}]], {
+                      color: '#E6C875', weight: 4, opacity: 0.85
+                    }).addTo(map);
+                  </script>
+                </body>
+                </html>
+                """.trimIndent()
+            }
+            AndroidView(
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        webViewClient = WebViewClient()
+                        loadDataWithBaseURL("https://unpkg.com", leafletHtml, "text/html", "UTF-8", null)
+                    }
+                },
+                update = { webView ->
+                    webView.loadDataWithBaseURL("https://unpkg.com", leafletHtml, "text/html", "UTF-8", null)
+                },
+                modifier = Modifier.fillMaxSize()
+            )
         }
 
-        // Top Turn-by-Turn Card (inspired by reference)
-        Column(
+        // Top Navigation Direction Card
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp)
-                .align(Alignment.TopCenter),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color(0xEE232730))
+                .border(1.dp, colors.glassBorder, RoundedCornerShape(20.dp))
+                .clickable { showDestinationDialog = true }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xEE161B26))
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(22.dp))
-                    .clickable { showDestinationDialog = true }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f)
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
                         imageVector = Icons.Rounded.TurnRight,
                         contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(30.dp)
+                        tint = colors.accent,
+                        modifier = Modifier.size(24.dp)
                     )
                     Text(
-                        text = "200 m",
-                        color = Color(0xFF9CA3AF),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(14.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (isAr) "اتجه يميناً" else "Turn right",
-                        color = Color.White,
-                        fontSize = 16.sp,
+                        text = if (hasLiveGps) "GPS" else "200m",
+                        color = if (hasLiveGps) Color(0xFF10B981) else colors.textSecondary,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
                     )
+                }
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isAr) "نحو ${plan.destinationName}" else "toward ${plan.destinationName}",
-                        color = Color(0xFF9CA3AF),
-                        fontSize = 12.sp,
+                        text = plan.destinationName,
+                        color = colors.textPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                }
-
-                IconButton(onClick = { showDestinationDialog = true }) {
-                    Icon(
-                        imageVector = Icons.Rounded.Menu,
-                        contentDescription = "Routes",
-                        tint = Color.White
+                    Text(
+                        text = if (hasLiveGps) {
+                            String.format("%.4f, %.4f", userLat, userLng)
+                        } else {
+                            if (isAr) "اضغط لتحديد الوجهة أو موقعك" else "Tap to set destination"
+                        },
+                        color = colors.textSecondary,
+                        fontSize = 11.sp
                     )
                 }
             }
-
-            // Left Floating Quick Buttons (Mic, Volume, Search)
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                MapFloatingButton(icon = Icons.Rounded.Mic, onClick = onOpenAiVoice)
-                MapFloatingButton(
-                    icon = if (audioMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
-                    onClick = { audioMuted = !audioMuted }
-                )
-                MapFloatingButton(icon = Icons.Rounded.Search, onClick = { showDestinationDialog = true })
-            }
+            Icon(
+                imageVector = Icons.Rounded.Menu,
+                contentDescription = "Destination",
+                tint = colors.textPrimary,
+                modifier = Modifier.size(20.dp)
+            )
         }
 
-        // Bottom Travel Mode & ETA Card (inspired by reference)
+        // Floating Action Stack (Mic, Volume, Search, Live Locate Me)
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .align(Alignment.CenterStart)
+                .padding(start = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            MapFloatingCircleButton(
+                icon = Icons.Rounded.MyLocation,
+                onClick = { refreshLiveLocation() },
+                tint = if (hasLiveGps) Color(0xFF10B981) else colors.accent
+            )
+            MapFloatingCircleButton(icon = Icons.Rounded.Mic, onClick = onOpenAiVoice, tint = colors.textPrimary)
+            MapFloatingCircleButton(
+                icon = if (audioMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                onClick = { audioMuted = !audioMuted },
+                tint = colors.textPrimary
+            )
+            MapFloatingCircleButton(icon = Icons.Rounded.Search, onClick = { showDestinationDialog = true }, tint = colors.textPrimary)
+        }
+
+        // Bottom Travel Mode & ETA Card
+        Column(
+            modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 14.dp)
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xF2161B26))
-                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(24.dp))
+                .background(Color(0xF2232730))
+                .border(1.dp, colors.glassBorder, RoundedCornerShape(24.dp))
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                TravelModePill(
+                TravelModeChip(
                     icon = Icons.Rounded.DirectionsCar,
                     label = "${modeEtas[0]} min",
                     selected = selectedMode == 0,
                     onClick = { selectedMode = 0 }
                 )
-                TravelModePill(
+                TravelModeChip(
                     icon = Icons.Rounded.DirectionsTransit,
                     label = "${modeEtas[1]} min",
                     selected = selectedMode == 1,
                     onClick = { selectedMode = 1 }
                 )
-                TravelModePill(
+                TravelModeChip(
                     icon = Icons.AutoMirrored.Rounded.DirectionsBike,
                     label = "${modeEtas[2]} min",
                     selected = selectedMode == 2,
                     onClick = { selectedMode = 2 }
                 )
-                TravelModePill(
+                TravelModeChip(
                     icon = Icons.AutoMirrored.Rounded.DirectionsWalk,
                     label = "${modeEtas[3]} min",
                     selected = selectedMode == 3,
@@ -265,56 +358,36 @@ fun MapScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column {
                     Text(
                         text = "$activeEta min (${plan.distanceKm} km)",
                         color = Color(0xFF10B981),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold
                     )
                     Text(
-                        text = if (isAr) "عبر موقعك الحالي • ${plan.destinationName}" else "via Your location • ${plan.destinationName}",
-                        color = Color(0xFF9CA3AF),
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = if (isAr) "عبر موقعك المباشر • XYLORYN V7" else "via Your live location • XYLORYN V7",
+                        color = colors.textSecondary,
+                        fontSize = 12.sp
                     )
                 }
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF232938))
-                            .clickable { showDestinationDialog = true },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Rounded.MoreHoriz, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    IconButton(onClick = { showDestinationDialog = true }) {
+                        Icon(Icons.Rounded.MoreHoriz, contentDescription = "Options", tint = colors.textSecondary)
                     }
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
                             .background(Color(0xFFEF4444))
-                            .clickable {
-                                if (presets.isNotEmpty()) {
-                                    val first = presets.first()
-                                    onSavePlan(
-                                        plan.copy(
-                                            destinationName = if (isAr) first.nameAr else first.nameEn,
-                                            distanceKm = first.distanceKm,
-                                            etaMin = first.etaMin
-                                        )
-                                    )
-                                }
-                            },
+                            .clickable { refreshLiveLocation() },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Reset Route", tint = Color.White, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Close, contentDescription = "Reset", tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -324,46 +397,39 @@ fun MapScreen(
     if (showDestinationDialog) {
         AlertDialog(
             onDismissRequest = { showDestinationDialog = false },
-            containerColor = colors.background,
+            containerColor = colors.glassElevated,
             title = {
                 Text(
-                    text = if (isAr) "تحديد الوجهة" else "Choose Destination",
+                    text = if (isAr) "تحديد الوجهة" else "Set Destination",
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = destInput,
                         onValueChange = { destInput = it },
-                        label = { Text(if (isAr) "الوجهة" else "Destination") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        label = { Text(if (isAr) "اسم الوجهة" else "Destination") },
+                        singleLine = true
                     )
-                    presets.take(4).forEach { preset ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(colors.glassSurface)
-                                .clickable {
-                                    onSavePlan(
-                                        plan.copy(
-                                            destinationName = if (isAr) preset.nameAr else preset.nameEn,
-                                            distanceKm = preset.distanceKm,
-                                            etaMin = preset.etaMin,
-                                            endX = preset.endX,
-                                            endY = preset.endY
-                                        )
+                    presets.take(3).forEach { preset ->
+                        val title = if (isAr) preset.nameAr else preset.nameEn
+                        TextButton(
+                            onClick = {
+                                onSavePlan(
+                                    plan.copy(
+                                        destinationName = title,
+                                        etaMin = preset.etaMin,
+                                        distanceKm = preset.distanceKm,
+                                        endX = preset.endX,
+                                        endY = preset.endY
                                     )
-                                    showDestinationDialog = false
-                                }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                                )
+                                showDestinationDialog = false
+                            }
                         ) {
-                            Text(if (isAr) preset.nameAr else preset.nameEn, color = colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            Text("${preset.etaMin} min", color = colors.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("$title • ${preset.distanceKm} km", color = colors.accent)
                         }
                     }
                 }
@@ -378,7 +444,7 @@ fun MapScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
                 ) {
-                    Text(if (isAr) "انطلاق" else "Navigate", color = Color.White)
+                    Text(if (isAr) "حفظ" else "Save", color = Color(0xFF1A1D24), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -391,102 +457,58 @@ fun MapScreen(
 }
 
 @Composable
-private fun MapFloatingButton(
+private fun MapFloatingCircleButton(
     icon: ImageVector,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    tint: Color
 ) {
+    val colors = LocalXylorynColors.current
     Box(
         modifier = Modifier
             .size(42.dp)
             .clip(CircleShape)
-            .background(Color(0xEE181E2B))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape)
+            .background(Color(0xEE232730))
+            .border(1.dp, colors.glassBorder, CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(19.dp)
-        )
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
     }
 }
 
 @Composable
-private fun TravelModePill(
+private fun TravelModeChip(
     icon: ImageVector,
     label: String,
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val colors = LocalXylorynColors.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.clickable(onClick = onClick)
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(46.dp)
                 .clip(CircleShape)
-                .background(if (selected) Color(0xFF2563EB) else Color(0xFF232938)),
+                .background(if (selected) colors.accent else colors.glassElevated)
+                .border(1.dp, if (selected) colors.accent else colors.glassBorder, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = label,
-                tint = Color.White,
+                contentDescription = null,
+                tint = if (selected) Color(0xFF1A1D24) else colors.textPrimary,
                 modifier = Modifier.size(20.dp)
             )
         }
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = label,
-            color = if (selected) Color(0xFF60A5FA) else Color(0xFF9CA3AF),
+            color = if (selected) colors.accent else colors.textSecondary,
             fontSize = 11.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
         )
-    }
-}
-
-@Composable
-private fun DarkVectorNavigationCanvas(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.background(Color(0xFF0C1018))) {
-        val w = size.width
-        val h = size.height
-
-        // Subtle dark city road grid
-        val roadColor = Color(0xFF171E2E)
-        for (i in 1..6) {
-            val y = h * (i / 7f)
-            drawLine(roadColor, Offset(0f, y), Offset(w, y - 40f), strokeWidth = 3f)
-        }
-        for (j in 1..5) {
-            val x = w * (j / 6f)
-            drawLine(roadColor, Offset(x, 0f), Offset(x + 35f, h), strokeWidth = 3f)
-        }
-
-        // Glowing blue navigation route curve
-        val route = Path().apply {
-            moveTo(w * 0.44f, h * 0.92f)
-            cubicTo(w * 0.46f, h * 0.70f, w * 0.62f, h * 0.62f, w * 0.56f, h * 0.48f)
-            cubicTo(w * 0.48f, h * 0.36f, w * 0.40f, h * 0.30f, w * 0.66f, h * 0.16f)
-        }
-        drawPath(
-            path = route,
-            color = Color(0x442563EB),
-            style = Stroke(width = 24f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
-        drawPath(
-            path = route,
-            brush = Brush.verticalGradient(listOf(Color(0xFF60A5FA), Color(0xFF2563EB))),
-            style = Stroke(width = 10f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
-
-        // Car location halo & white chevron
-        val cx = w * 0.53f
-        val cy = h * 0.60f
-        drawCircle(Color(0x333B82F6), radius = 38f, center = Offset(cx, cy))
-        drawCircle(Color.White, radius = 16f, center = Offset(cx, cy))
-        drawCircle(Color(0xFF2563EB), radius = 9f, center = Offset(cx, cy))
     }
 }

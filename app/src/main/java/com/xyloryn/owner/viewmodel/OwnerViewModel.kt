@@ -55,6 +55,7 @@ import java.util.Locale
 
 data class OwnerUiState(
     val showSplash: Boolean = false,
+    val hasAcceptedTerms: Boolean = true,
     val biometricEnabled: Boolean = true,
     val isUnlocked: Boolean = false,
     val activeTab: BottomTab = BottomTab.HOME,
@@ -288,7 +289,8 @@ class OwnerViewModel(
         val welcome = stringsFor(lang).aiWelcome
         return OwnerUiState(
             biometricEnabled = biometric,
-            isUnlocked = false,
+            hasAcceptedTerms = prefs.getBoolean("accepted_terms_v7", false),
+            isUnlocked = !prefs.getBoolean("accepted_terms_v7", false) || !biometric,
             language = lang,
             themePalette = palette,
             appearanceMode = appearance,
@@ -395,6 +397,10 @@ class OwnerViewModel(
     // Navigation & UI state
     fun finishSplash() { _uiState.update { it.copy(showSplash = false) } }
     fun unlockApp() { _uiState.update { it.copy(isUnlocked = true) } }
+    fun acceptTermsV7() {
+        prefs.edit().putBoolean("accepted_terms_v7", true).apply()
+        _uiState.update { it.copy(hasAcceptedTerms = true, isUnlocked = true) }
+    }
     fun selectTab(tab: BottomTab) { _uiState.update { it.copy(activeTab = tab) } }
     fun markVehicleArrived() { _uiState.update { it.copy(vehicleArrived = true) } }
     fun setPhotoGalleryMode(showPhotos: Boolean) { _uiState.update { it.copy(showPhotoGallery = showPhotos) } }

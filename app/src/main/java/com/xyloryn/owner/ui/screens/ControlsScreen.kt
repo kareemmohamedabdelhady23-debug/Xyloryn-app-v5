@@ -1,5 +1,10 @@
 package com.xyloryn.owner.ui.screens
 
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.provider.Settings
+import android.view.KeyEvent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,30 +28,30 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
-import androidx.compose.material.icons.rounded.Air
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.Luggage
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material.icons.rounded.Campaign
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
-import com.xyloryn.owner.notifications.XylorynSoundPlayer
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,16 +61,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
-import android.content.Context
-import android.media.AudioManager
-import android.view.KeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xyloryn.owner.R
@@ -77,15 +81,25 @@ import com.xyloryn.owner.model.OwnerNotification
 import com.xyloryn.owner.model.SecurityLogEntry
 import com.xyloryn.owner.model.TirePosition
 import com.xyloryn.owner.model.VehicleStatusData
+import com.xyloryn.owner.notifications.ActiveMediaInfo
+import com.xyloryn.owner.notifications.XylorynMediaNotificationListener
+import com.xyloryn.owner.notifications.XylorynSoundPlayer
 import com.xyloryn.owner.ui.theme.LiquidGlassCard
 import com.xyloryn.owner.ui.theme.LiquidGlassPill
 import com.xyloryn.owner.ui.theme.LocalXylorynColors
+import kotlinx.coroutines.delay
 
 private enum class ControlSubTab(val titleEn: String, val titleAr: String) {
     DOORS("Doors", "الأبواب"),
     TIRES("Tires", "الإطارات"),
     CLIMATE("Climate", "التكييف"),
     LIGHTS("Lights", "الإضاءة")
+}
+
+private enum class ThermalMode(val labelEn: String, val labelAr: String) {
+    OFF("Off", "إيقاف"),
+    COOL("Cool", "تبريد"),
+    HEAT("Heat", "تدفئة")
 }
 
 @Composable
@@ -129,26 +143,44 @@ fun ControlsScreen(
     val colors = LocalXylorynColors.current
     val isAr = language == AppLanguage.AR
     val haptic = LocalHapticFeedback.current
-
     val context = LocalContext.current
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
+
     var selectedSubTab by remember { mutableStateOf(ControlSubTab.DOORS) }
     var isMusicPlaying by remember { mutableStateOf(audioManager?.isMusicActive == true) }
+    var activeMedia by remember { mutableStateOf<ActiveMediaInfo?>(null) }
+    var hasMediaPerm by remember { mutableStateOf(XylorynMediaNotificationListener.isNotificationAccessGranted(context)) }
+
     val maxVol = remember { (audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 15).coerceAtLeast(1) }
     var mediaVolume by remember {
-        mutableStateOf((audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 8).toFloat() / maxVol.toFloat())
+        mutableFloatStateOf((audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 8).toFloat() / maxVol.toFloat())
+    }
+
+    // Climate customization states
+    var climateSliderTemp by remember(status.climateTempC) { mutableFloatStateOf(status.climateTempC.toFloat()) }
+    var climateTimerMin by remember { mutableIntStateOf(0) } // 0 = Off, 10, 15, 30, 45
+    var driverSeatThermal by remember { mutableStateOf(ThermalMode.OFF) }
+    var passengerSeatThermal by remember { mutableStateOf(ThermalMode.OFF) }
+    var wheelThermal by remember { mutableStateOf(ThermalMode.OFF) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            hasMediaPerm = XylorynMediaNotificationListener.isNotificationAccessGranted(context)
+            if (hasMediaPerm) {
+                val info = XylorynMediaNotificationListener.getActiveMedia(context)
+                activeMedia = info
+                if (info != null) isMusicPlaying = info.isPlaying
+            } else {
+                isMusicPlaying = audioManager?.isMusicActive == true
+            }
+            delay(2000)
+        }
     }
 
     fun dispatchMediaKey(keyCode: Int) {
         audioManager?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
         audioManager?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
     }
-    var trackIndex by remember { mutableIntStateOf(0) }
-    val tracks = listOf(
-        "XYLORYN Drive Mix" to "Supercar Cabin Audio",
-        "Midnight Telemetry" to "Spatial Studio",
-        "Gold Horizon" to "Hi-Res FLAC"
-    )
 
     val anyTirePunctured = status.tireFL.punctured ||
         status.tireFR.punctured ||
@@ -165,7 +197,7 @@ fun ControlsScreen(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Top Sub-Tabs: Doors | Tires | Climate | Lights (inspired by reference)
+        // Top Sub-Tabs: Doors | Tires | Climate | Lights
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly
@@ -198,7 +230,7 @@ fun ControlsScreen(
 
         when (selectedSubTab) {
             ControlSubTab.DOORS -> {
-                // Hero Car + Fuel Percentage Header
+                // Hero Car + Fuel Percentage Header + Status Pill
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -264,7 +296,7 @@ fun ControlsScreen(
                     }
                 }
 
-                // Segmented Fuel Card (10 vertical bars like reference)
+                // Segmented Fuel Card
                 LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(
@@ -319,7 +351,7 @@ fun ControlsScreen(
                     }
                 }
 
-                // Remote Card: Power + Lock Pills & 4 Circular Buttons
+                // Remote Card: Power + Lock Pills & 4 Labeled Circular Buttons (with Luggage Trunk Icon!)
                 LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Row(
@@ -342,7 +374,6 @@ fun ControlsScreen(
                             )
                         }
 
-                        // Top 2 Big Pill Buttons (Engine Power | Lock/Unlock)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -389,23 +420,25 @@ fun ControlsScreen(
                             }
                         }
 
-                        // 4 Circular Icon Buttons (Climate | Fan | Sentry | Headlights)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             RemoteCircleButton(
                                 icon = Icons.Rounded.AcUnit,
+                                label = if (isAr) "التكييف" else "Climate",
                                 active = status.climateActive,
                                 onClick = onToggleClimate
                             )
                             RemoteCircleButton(
-                                icon = Icons.Rounded.Air,
+                                icon = Icons.Rounded.Luggage,
+                                label = if (isAr) "الشنطة" else "Trunk",
                                 active = status.trunkOpen,
                                 onClick = onToggleTrunk
                             )
                             RemoteCircleButton(
                                 icon = Icons.Rounded.Campaign,
+                                label = if (isAr) "البوري" else "Horn",
                                 active = false,
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -416,6 +449,7 @@ fun ControlsScreen(
                             )
                             RemoteCircleButton(
                                 icon = Icons.Rounded.Lightbulb,
+                                label = if (isAr) "الأضواء" else "Lights",
                                 active = status.headlightsOn,
                                 onClick = { onSetHeadlights(!status.headlightsOn) }
                             )
@@ -423,15 +457,37 @@ fun ControlsScreen(
                     }
                 }
 
-                // Music Bar at the Bottom (matching reference)
+                // Real Now-Playing Music Bar with Album Art & Volume Slider
                 LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            text = if (isAr) "الموسيقى" else "Music",
-                            color = colors.textPrimary,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isAr) "الموسيقى" else "Music",
+                                color = colors.textPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (!hasMediaPerm) {
+                                LiquidGlassPill(
+                                    onClick = {
+                                        runCatching {
+                                            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                                        }
+                                    }
+                                ) {
+                                    Text(
+                                        text = if (isAr) "ربط اسم الأغنية" else "Link Track Info",
+                                        color = colors.accent,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -442,25 +498,41 @@ fun ControlsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.xyloryn_company_logo),
-                                    contentDescription = "Album Art",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                )
-                                Column {
+                                val artBmp = activeMedia?.albumArt
+                                if (artBmp != null) {
+                                    Image(
+                                        bitmap = artBmp.asImageBitmap(),
+                                        contentDescription = "Now Playing Album Art",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(46.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                    )
+                                } else {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.xyloryn_company_logo),
+                                        contentDescription = "Default Album Art",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(46.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                    )
+                                }
+                                Column(modifier = Modifier.padding(end = 6.dp)) {
                                     Text(
-                                        text = tracks[trackIndex].first,
+                                        text = activeMedia?.title ?: (if (isAr) "صوت النظام" else "System Media"),
                                         color = colors.textPrimary,
                                         fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = tracks[trackIndex].second,
+                                        text = activeMedia?.artist ?: (if (isMusicPlaying) (if (isAr) "يشتغل الآن" else "Playing on device") else (if (isAr) "متوقف" else "Standby")),
                                         color = colors.textSecondary,
-                                        fontSize = 11.sp
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -474,10 +546,7 @@ fun ControlsScreen(
                                         .size(34.dp)
                                         .clip(CircleShape)
                                         .background(colors.glassElevated)
-                                        .clickable {
-                                            dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
-                                            trackIndex = (trackIndex - 1 + tracks.size) % tracks.size
-                                        },
+                                        .clickable { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(Icons.Rounded.FastRewind, null, tint = colors.textPrimary, modifier = Modifier.size(18.dp))
@@ -505,16 +574,14 @@ fun ControlsScreen(
                                         .size(34.dp)
                                         .clip(CircleShape)
                                         .background(colors.glassElevated)
-                                        .clickable {
-                                            dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
-                                            trackIndex = (trackIndex + 1) % tracks.size
-                                        },
+                                        .clickable { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(Icons.Rounded.FastForward, null, tint = colors.textPrimary, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -547,7 +614,7 @@ fun ControlsScreen(
                     }
                 }
 
-                // Compact Recent Activity Card (real car app style)
+                // Compact Recent Activity Card
                 if (securityLogs.isNotEmpty()) {
                     LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -595,61 +662,23 @@ fun ControlsScreen(
             }
 
             ControlSubTab.CLIMATE -> {
+                // Smooth Slider Climate + Timer + Seat/Steering Wheel Heating & Cooling
                 LiquidGlassCard(modifier = Modifier.fillMaxWidth(), highlightAccent = status.climateActive) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Text(
-                            text = if (isAr) "التحكم بالمناخ" else "Cabin Climate Studio",
-                            color = colors.textPrimary,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.glassElevated)
-                                    .clickable { onAdjustClimateTemp(-1) },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Rounded.ChevronLeft, null, tint = colors.accent)
-                            }
-                            Spacer(modifier = Modifier.width(22.dp))
-                            Text(
-                                text = "${formatLocalizedNumber(status.climateTempC, language)}°",
-                                color = colors.accent,
-                                fontSize = 48.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Spacer(modifier = Modifier.width(22.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.glassElevated)
-                                    .clickable { onAdjustClimateTemp(1) },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Rounded.ChevronRight, null, tint = colors.accent)
-                            }
-                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (isAr) "تشغيل التكييف" else "Cabin A/C",
+                                text = if (isAr) "التحكم بالمناخ" else "Cabin Climate Studio",
                                 color = colors.textPrimary,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
                             )
                             Switch(
                                 checked = status.climateActive,
@@ -658,6 +687,113 @@ fun ControlsScreen(
                                     checkedThumbColor = Color(0xFF1A1D24),
                                     checkedTrackColor = colors.accent
                                 )
+                            )
+                        }
+
+                        Text(
+                            text = "${formatLocalizedNumber(climateSliderTemp.toInt(), language)}°C",
+                            color = colors.accent,
+                            fontSize = 46.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+
+                        // Smooth Draggable Temperature Slider (no +/- tap buttons)
+                        Slider(
+                            value = climateSliderTemp,
+                            onValueChange = { newVal ->
+                                val oldInt = climateSliderTemp.toInt()
+                                climateSliderTemp = newVal
+                                val newInt = newVal.toInt()
+                                if (newInt != oldInt) {
+                                    onAdjustClimateTemp(newInt - status.climateTempC)
+                                }
+                            },
+                            valueRange = 16f..30f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = colors.accent,
+                                activeTrackColor = colors.accent,
+                                inactiveTrackColor = colors.glassElevated
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("16°C", color = colors.textSecondary, fontSize = 11.sp)
+                            Text("23°C", color = colors.textSecondary, fontSize = 11.sp)
+                            Text("30°C", color = colors.textSecondary, fontSize = 11.sp)
+                        }
+
+                        HorizontalDivider(color = colors.glassBorder)
+
+                        // Climate Schedule / Timer Row
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Schedule, null, tint = colors.accent, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (isAr) "مؤقت التشغيل" else "Climate Timer",
+                                    color = colors.textPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf(0, 10, 15, 30).forEach { min ->
+                                    val sel = climateTimerMin == min
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(if (sel) colors.accent else colors.glassElevated)
+                                            .clickable { climateTimerMin = min }
+                                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                                    ) {
+                                        Text(
+                                            text = if (min == 0) (if (isAr) "إيقاف" else "Off") else "${min}m",
+                                            color = if (sel) Color(0xFF1A1D24) else colors.textPrimary,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = colors.glassBorder)
+
+                        // Seat & Steering Wheel Heating / Cooling Customization
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = if (isAr) "تخصيص المقاعد والمقود" else "Seats & Steering Thermal",
+                                color = colors.textPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            ThermalSelectorRow(
+                                label = if (isAr) "مقعد السائق" else "Driver Seat",
+                                current = driverSeatThermal,
+                                isAr = isAr,
+                                onSelect = { driverSeatThermal = it }
+                            )
+                            ThermalSelectorRow(
+                                label = if (isAr) "مقعد الراكب" else "Passenger Seat",
+                                current = passengerSeatThermal,
+                                isAr = isAr,
+                                onSelect = { passengerSeatThermal = it }
+                            )
+                            ThermalSelectorRow(
+                                label = if (isAr) "تدفئة/تبريد المقود" else "Steering Wheel",
+                                current = wheelThermal,
+                                isAr = isAr,
+                                onSelect = { wheelThermal = it }
                             )
                         }
                     }
@@ -706,29 +842,90 @@ fun ControlsScreen(
 @Composable
 private fun RemoteCircleButton(
     icon: ImageVector,
+    label: String,
     active: Boolean,
     onClick: () -> Unit
 ) {
     val colors = LocalXylorynColors.current
-    Box(
-        modifier = Modifier
-            .size(54.dp)
-            .clip(CircleShape)
-            .background(if (active) colors.accent else colors.glassElevated)
-            .border(
-                1.dp,
-                if (active) colors.accent else colors.glassBorder,
-                CircleShape
-            )
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+        modifier = Modifier.clickable(onClick = onClick)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (active) Color(0xFF1A1D24) else colors.textPrimary,
-            modifier = Modifier.size(22.dp)
+        Box(
+            modifier = Modifier
+                .size(54.dp)
+                .clip(CircleShape)
+                .background(if (active) colors.accent else colors.glassElevated)
+                .border(
+                    1.dp,
+                    if (active) colors.accent else colors.glassBorder,
+                    CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (active) Color(0xFF1A1D24) else colors.textPrimary,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Text(
+            text = label,
+            color = if (active) colors.accent else colors.textSecondary,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium
         )
+    }
+}
+
+@Composable
+private fun ThermalSelectorRow(
+    label: String,
+    current: ThermalMode,
+    isAr: Boolean,
+    onSelect: (ThermalMode) -> Unit
+) {
+    val colors = LocalXylorynColors.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = label, color = colors.textSecondary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ThermalMode.entries.forEach { mode ->
+                val sel = current == mode
+                val bg = when {
+                    sel && mode == ThermalMode.COOL -> Color(0xFF38BDF8)
+                    sel && mode == ThermalMode.HEAT -> Color(0xFFFB7185)
+                    sel -> colors.accent
+                    else -> colors.glassElevated
+                }
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(bg)
+                        .clickable { onSelect(mode) }
+                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    if (mode == ThermalMode.COOL) {
+                        Icon(Icons.Rounded.AcUnit, null, tint = if (sel) Color(0xFF1A1D24) else Color(0xFF38BDF8), modifier = Modifier.size(12.dp))
+                    } else if (mode == ThermalMode.HEAT) {
+                        Icon(Icons.Rounded.Whatshot, null, tint = if (sel) Color(0xFF1A1D24) else Color(0xFFFB7185), modifier = Modifier.size(12.dp))
+                    }
+                    Text(
+                        text = if (isAr) mode.labelAr else mode.labelEn,
+                        color = if (sel) Color(0xFF1A1D24) else colors.textPrimary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
     }
 }
 

@@ -371,11 +371,6 @@ fun HomeScreen(
                             )
                             .pointerInput(engineOn) {
                                 detectTapGestures(
-                                    onTap = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        flashPulse = true
-                                        onToggleEngine()
-                                    },
                                     onPress = {
                                         isHoldingEngine = true
                                         tryAwaitRelease()

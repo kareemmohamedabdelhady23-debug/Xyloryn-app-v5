@@ -12,8 +12,8 @@ android {
         applicationId = "com.xyloryn.owner"
         minSdk = 26
         targetSdk = 35
-        versionCode = 669
-        versionName = "6.6.9"
+        versionCode = 709
+        versionName = "7.0.0"
         manifestPlaceholders["MAPS_API_KEY"] = System.getenv("MAPS_API_KEY")
             ?: project.findProperty("MAPS_API_KEY")?.toString()
             ?: ""

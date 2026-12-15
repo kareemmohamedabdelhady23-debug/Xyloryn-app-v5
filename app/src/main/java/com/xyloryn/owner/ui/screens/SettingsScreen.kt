@@ -245,7 +245,7 @@ fun SettingsScreen(
                     fontWeight = FontWeight.ExtraBold
                 )
                 Text(
-                    text = if (isAr) "إعدادات XYLORYN • v6.6.9" else "XYLORYN System Preferences • v6.6.9",
+                    text = if (isAr) "إعدادات XYLORYN • V7" else "XYLORYN System Preferences • V7",
                     color = colors.textSecondary,
                     fontSize = 12.sp
                 )
@@ -310,7 +310,7 @@ fun SettingsScreen(
                             SettingsTab.LANGUAGE -> language.nativeLabel
                             SettingsTab.SECURITY -> if (isAr) "درع الحماية، البصمة، وقفل التطبيق" else "Security Shield, Biometric Launch & Passcode"
                             SettingsTab.NOTIFICATIONS -> if (isAr) "المزامنة السحابية والتحكم عن بُعد" else "Cloud sync, Web Remote & MQTT alerts"
-                            SettingsTab.ABOUT_US -> "XYLORYN SUPER EDITION SP • v6.6.9"
+                            SettingsTab.ABOUT_US -> "XYLORYN SUPER EDITION SP • V7"
                             SettingsTab.CONTACT_US -> "support@xyloryn.com"
                         }
                         Row(
@@ -998,7 +998,7 @@ fun SettingsScreen(
                             letterSpacing = 2.sp
                         )
                         Text(
-                            text = "XYLORYN SUPER EDITION SP • v6.6.9",
+                            text = "XYLORYN SUPER EDITION SP • V7",
                             color = colors.textPrimary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
