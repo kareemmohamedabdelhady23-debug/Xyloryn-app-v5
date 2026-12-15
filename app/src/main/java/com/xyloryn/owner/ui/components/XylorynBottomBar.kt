@@ -1,27 +1,25 @@
 package com.xyloryn.owner.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,9 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -40,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xyloryn.owner.i18n.LocalStrings
 import com.xyloryn.owner.model.BottomTab
-import com.xyloryn.owner.ui.theme.LocalXylorynColors
 
 @Composable
 fun XylorynBottomBar(
@@ -48,69 +42,67 @@ fun XylorynBottomBar(
     onSelectTab: (BottomTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = LocalXylorynColors.current
     val s = LocalStrings.current
-    val shape = RoundedCornerShape(28.dp)
+    val barBg = Color(0xFF0B0D12)
+    val activeColor = Color(0xFFF59E0B)
+    val inactiveColor = Color(0xFF8E95A5)
 
-    val glassBrush = if (colors.isDark) {
-        Brush.verticalGradient(listOf(Color(0xDE161922), Color(0xEB0E1016)))
-    } else {
-        Brush.verticalGradient(listOf(Color(0xF0FFFFFF), Color(0xE0F1F5F9)))
-    }
-
-    Box(
+    Column(
         modifier = modifier
             .fillMaxWidth()
+            .background(barBg)
             .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
+        HorizontalDivider(color = Color(0x1FFFFFFF), thickness = 0.75.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(
-                    elevation = 16.dp,
-                    shape = shape,
-                    ambientColor = Color.Black.copy(alpha = if (colors.isDark) 0.55f else 0.12f)
-                )
-                .clip(shape)
-                .background(glassBrush)
-                .border(BorderStroke(1.dp, colors.glassBorder), shape)
-                .padding(horizontal = 6.dp, vertical = 6.dp),
+                .padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            BottomTabItem(
-                icon = Icons.Rounded.Home,
+            DockedTabItem(
+                icon = Icons.Rounded.DirectionsCar,
                 label = s.navHome,
                 selected = activeTab == BottomTab.HOME,
+                activeColor = activeColor,
+                inactiveColor = inactiveColor,
                 onClick = { onSelectTab(BottomTab.HOME) },
                 modifier = Modifier.weight(1f)
             )
-            BottomTabItem(
-                icon = Icons.Rounded.DirectionsCar,
+            DockedTabItem(
+                icon = Icons.Rounded.LocationOn,
+                label = "Map",
+                selected = activeTab == BottomTab.MAP,
+                activeColor = activeColor,
+                inactiveColor = inactiveColor,
+                onClick = { onSelectTab(BottomTab.MAP) },
+                modifier = Modifier.weight(1f)
+            )
+            DockedTabItem(
+                icon = Icons.Rounded.FavoriteBorder,
                 label = s.navVehicle,
                 selected = activeTab == BottomTab.VEHICLE,
+                activeColor = activeColor,
+                inactiveColor = inactiveColor,
                 onClick = { onSelectTab(BottomTab.VEHICLE) },
                 modifier = Modifier.weight(1f)
             )
-            BottomTabItem(
-                icon = Icons.Rounded.AutoAwesome,
-                label = s.navAi,
-                selected = activeTab == BottomTab.AI,
-                onClick = { onSelectTab(BottomTab.AI) },
-                modifier = Modifier.weight(1f)
-            )
-            BottomTabItem(
+            DockedTabItem(
                 icon = Icons.Rounded.Tune,
                 label = s.navControls,
                 selected = activeTab == BottomTab.CONTROLS,
+                activeColor = activeColor,
+                inactiveColor = inactiveColor,
                 onClick = { onSelectTab(BottomTab.CONTROLS) },
                 modifier = Modifier.weight(1f)
             )
-            BottomTabItem(
-                icon = Icons.Rounded.Settings,
+            DockedTabItem(
+                icon = Icons.Rounded.Menu,
                 label = s.navSettings,
                 selected = activeTab == BottomTab.SETTINGS,
+                activeColor = activeColor,
+                inactiveColor = inactiveColor,
                 onClick = { onSelectTab(BottomTab.SETTINGS) },
                 modifier = Modifier.weight(1f)
             )
@@ -119,35 +111,28 @@ fun XylorynBottomBar(
 }
 
 @Composable
-private fun BottomTabItem(
+private fun DockedTabItem(
     icon: ImageVector,
     label: String,
     selected: Boolean,
+    activeColor: Color,
+    inactiveColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = LocalXylorynColors.current
     val fgColor by animateColorAsState(
-        targetValue = if (selected) colors.accent else colors.textSecondary,
-        label = "tabColor"
+        targetValue = if (selected) activeColor else inactiveColor,
+        label = "dockedTabColor"
     )
-    val pillBg = if (selected) {
-        colors.accent.copy(alpha = if (colors.isDark) 0.18f else 0.12f)
-    } else {
-        Color.Transparent
-    }
 
     Column(
         modifier = modifier
-            .heightIn(min = 52.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(pillBg)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick
             )
-            .padding(vertical = 6.dp, horizontal = 2.dp),
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -155,13 +140,14 @@ private fun BottomTabItem(
             imageVector = icon,
             contentDescription = label,
             tint = fgColor,
-            modifier = Modifier.size(21.dp)
+            modifier = Modifier.size(22.dp)
         )
+        Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = label,
             color = fgColor,
             fontSize = 10.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

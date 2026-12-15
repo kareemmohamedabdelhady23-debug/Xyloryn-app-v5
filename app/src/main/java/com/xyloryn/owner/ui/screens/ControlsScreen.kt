@@ -432,7 +432,7 @@ fun ControlsScreen(
                 )
                 HorizontalDivider(color = colors.subtleDivider)
                 ControlSwitchRow(
-                    label = if (isAr) "وضع الفاليه (قفل XYLORYN PAY و AI)" else "Valet Mode (Lock XYLORYN PAY & AI)",
+                    label = if (isAr) "وضع الفاليه (قفل المساعد الذكي AI)" else "Valet Mode (Lock AI Assistant)",
                     checked = valetMode,
                     onCheckedChange = {
                         if (valetMode) {

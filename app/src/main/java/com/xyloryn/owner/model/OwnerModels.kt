@@ -31,6 +31,7 @@ enum class ThemeAppearanceMode {
 
 enum class BottomTab(val route: String) {
     HOME("home"),
+    MAP("map"),
     VEHICLE("vehicle"),
     AI("ai"),
     CONTROLS("controls"),

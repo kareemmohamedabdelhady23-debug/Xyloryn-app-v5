@@ -238,7 +238,7 @@ fun SettingsScreen(
                     fontWeight = FontWeight.ExtraBold
                 )
                 Text(
-                    text = if (isArSettings) "إعدادات XYLORYN والنظام • v6.6.7" else "XYLORYN System Preferences • v6.6.7",
+                    text = if (isArSettings) "إعدادات XYLORYN والنظام • v6.6.9" else "XYLORYN System Preferences • v6.6.9",
                     color = colors.textSecondary,
                     fontSize = 12.sp
                 )
@@ -292,8 +292,8 @@ fun SettingsScreen(
                     OneUiOverviewRow(
                         icon = Icons.Rounded.Palette,
                         iconBg = Color(0xFF8B5CF6),
-                        title = if (isArSettings) "المظهر والخلفيات" else "Display & Wallpapers",
-                        subtitle = if (isArSettings) "الوضع الداكن • الألوان • خلفيات XYLORYN" else "Appearance • Accent • Wallpapers",
+                        title = if (isArSettings) "الخلفيات والعرض" else "Wallpapers & Display",
+                        subtitle = if (isArSettings) "خلفيات XYLORYN • إعدادات العرض" else "XYLORYN Wallpapers • Display",
                         onClick = { settingsSearch = "Theme" }
                     )
                     HorizontalDivider(color = colors.subtleDivider, modifier = Modifier.padding(start = 48.dp))
@@ -301,7 +301,7 @@ fun SettingsScreen(
                         icon = Icons.Rounded.Security,
                         iconBg = Color(0xFF10B981),
                         title = if (isArSettings) "الأمان والتحديثات" else "Security & OTA",
-                        subtitle = if (isArSettings) "البصمة • رمز الدخول • تحديث v6.6.7" else "Biometrics • Passcode • v6.6.7 OTA",
+                        subtitle = if (isArSettings) "البصمة • رمز الدخول • تحديث v6.6.9" else "Biometrics • Passcode • v6.6.9 OTA",
                         onClick = { settingsSearch = "Security" }
                     )
                     HorizontalDivider(color = colors.subtleDivider, modifier = Modifier.padding(start = 48.dp))
@@ -309,7 +309,7 @@ fun SettingsScreen(
                         icon = Icons.Rounded.Language,
                         iconBg = Color(0xFFE11D48),
                         title = if (isArSettings) "اللغة والهوية" else "Language & Identity",
-                        subtitle = if (isArSettings) "٧ لغات • حساب المالك • XYLORYN PAY" else "7 Languages • Owner • XYLORYN PAY",
+                        subtitle = if (isArSettings) "٧ لغات • حساب المالك • الهوية" else "7 Languages • Owner • Identity",
                         onClick = { settingsSearch = "Language" }
                     )
                 }
@@ -502,26 +502,6 @@ fun SettingsScreen(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp
                 )
-                LiquidGlassPill(
-                    selected = true,
-                    onClick = onOpenXylorynPay
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.WorkspacePremium,
-                            contentDescription = null,
-                            tint = Color(0xFFD4AF37),
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (isArSettings) "فتح بطاقة XYLORYN PAY (خصم 7%)" else "Open XYLORYN PAY Card (7% OFF)",
-                            color = Color(0xFFD4AF37),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -899,115 +879,12 @@ fun SettingsScreen(
         }
 
         OneUiSectionHeader(
-            title = if (isArSettings) "المظهر والخلفيات واللغة" else "Display, Themes & Wallpapers",
-            subtitle = if (isArSettings) "الوضع الليلي، الألوان، اللغات السبع، وخلفيات XYLORYN" else "Appearance, 6 palettes, 7 languages & wallpapers"
+            title = if (isArSettings) "اللغة والخلفيات" else "Language & Wallpapers",
+            subtitle = if (isArSettings) "اللغات السبع، وخلفيات XYLORYN" else "7 languages & XYLORYN wallpapers"
         )
 
-        // Appearance Mode (Light / Dark / System)
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = s.appearanceSection,
-                    color = colors.textPrimary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf(
-                        ThemeAppearanceMode.LIGHT to s.modeLight,
-                        ThemeAppearanceMode.DARK to s.modeDark,
-                        ThemeAppearanceMode.SYSTEM to s.modeSystem
-                    ).forEach { (mode, label) ->
-                        LiquidGlassPill(
-                            selected = appearanceMode == mode,
-                            onClick = { onSelectAppearanceMode(mode) },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = label,
-                                color = if (appearanceMode == mode) colors.accent else colors.textPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.align(Alignment.Center)
-                            )
-                        }
-                    }
-                }
-                HorizontalDivider(color = colors.subtleDivider)
-
-                // Dedicated Themes Section (6 Color Themes)
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Palette,
-                        contentDescription = null,
-                        tint = colors.accent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = s.themesSection,
-                        color = colors.textPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                val themeItems = listOf(
-                    Triple(AppThemePalette.ORIGINAL_XYLORYN, s.themeOriginal, BloodRedPrimary),
-                    Triple(AppThemePalette.RED, s.themeRed, CrimsonRedPrimary),
-                    Triple(AppThemePalette.BLUE, s.themeBlue, SapphireBluePrimary),
-                    Triple(AppThemePalette.GRAPHITE, s.themeGraphite, GraphitePrimary),
-                    Triple(AppThemePalette.SILVER, s.themeSilver, TitaniumSilverPrimary),
-                    Triple(AppThemePalette.EMERALD, s.themeEmerald, EmeraldPrimary)
-                )
-
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    themeItems.forEach { (palette, label, swatchColor) ->
-                        val selected = themePalette == palette
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(
-                                    if (selected) colors.accent.copy(alpha = 0.14f) else colors.glassSurface
-                                )
-                                .border(
-                                    BorderStroke(
-                                        1.dp,
-                                        if (selected) colors.accent else colors.glassBorder
-                                    ),
-                                    RoundedCornerShape(50)
-                                )
-                                .clickable { onSelectThemePalette(palette) }
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(12.dp)
-                                    .clip(CircleShape)
-                                    .background(swatchColor)
-                            )
-                            Spacer(modifier = Modifier.width(7.dp))
-                            Text(
-                                text = label,
-                                color = if (selected) colors.accent else colors.textPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        }
-                    }
-                }
-                }
-
-                HorizontalDivider(color = colors.subtleDivider)
 
                 // Instant 7-Language Switcher (with RTL for Arabic)
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -314,7 +314,7 @@ class OwnerViewModel(
             linkedAccountEmail = prefs.getString("linked_email", "") ?: "",
             appWallpaperKey = prefs.getString("app_wallpaper_key", "none") ?: "none",
             remoteWallpapers = loadSavedRemoteWallpapersInitial(),
-            showWelcomeV661 = !prefs.getBoolean("seen_welcome_v667", false),
+            showWelcomeV661 = !prefs.getBoolean("seen_welcome_v669", false),
             ambientRgbHex = prefs.getString("ambient_rgb_hex", "#E11D48") ?: "#E11D48",
             otaManifestUrl = prefs.getString("ota_manifest_url", XylorynOtaUpdater.DEFAULT_MANIFEST_URL)
                 ?: XylorynOtaUpdater.DEFAULT_MANIFEST_URL,
@@ -403,7 +403,7 @@ class OwnerViewModel(
         _uiState.update { it.copy(vehicleArrived = false, videoReplayTrigger = it.videoReplayTrigger + 1) }
     }
     fun dismissWelcomeV661() {
-        prefs.edit().putBoolean("seen_welcome_v667", true).apply()
+        prefs.edit().putBoolean("seen_welcome_v669", true).apply()
         _uiState.update { it.copy(showWelcomeV661 = false) }
     }
     fun dismissUpdatePopup() { _uiState.update { it.copy(showUpdateAvailablePopup = false) } }

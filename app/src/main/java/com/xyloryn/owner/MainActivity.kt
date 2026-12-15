@@ -71,13 +71,13 @@ import com.xyloryn.owner.i18n.stringsFor
 import com.xyloryn.owner.model.AppLanguage
 import com.xyloryn.owner.model.BottomTab
 import com.xyloryn.owner.ui.components.XylorynBottomBar
-import com.xyloryn.owner.ui.components.XylorynPayOverlay
 import com.xyloryn.owner.ui.screens.AiScreen
 import com.xyloryn.owner.ui.screens.BiometricLockScreen
 import com.xyloryn.owner.ui.screens.ControlsScreen
 import com.xyloryn.owner.ui.screens.HomeScreen
 import com.xyloryn.owner.ui.screens.SettingsScreen
 import com.xyloryn.owner.ui.screens.SplashScreen
+import com.xyloryn.owner.ui.screens.MapScreen
 import com.xyloryn.owner.ui.screens.VehicleScreen
 import com.xyloryn.owner.ui.theme.LocalXylorynColors
 import com.xyloryn.owner.ui.theme.XylorynOwnerTheme
@@ -165,30 +165,7 @@ class MainActivity : FragmentActivity() {
                                 }
                             }
 
-                            var showXylorynPay by remember { mutableStateOf(false) }
                             val isAr = uiState.language == AppLanguage.AR
-
-                            val openPayGuarded: () -> Unit = {
-                                if (uiState.valetMode) {
-                                    Toast.makeText(
-                                        context,
-                                        if (isAr) "وضع الفاليه نشط — قم بإلغائه من التحكم أولاً" else "Valet Mode Active — Unlock in Controls first",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                } else {
-                                    showXylorynPay = true
-                                }
-                            }
-
-                            if (showXylorynPay) {
-                                XylorynPayOverlay(
-                                    ownerName = uiState.ownerName,
-                                    points = uiState.xylorynPayPoints,
-                                    language = uiState.language,
-                                    onSimulateServicePoints = { viewModel.addXylorynPayPoints(250) },
-                                    onDismiss = { showXylorynPay = false }
-                                )
-                            }
 
                             if (uiState.showUpdateAvailablePopup && uiState.updatePopupInfo != null) {
                                 val upd = uiState.updatePopupInfo!!
@@ -266,14 +243,14 @@ class MainActivity : FragmentActivity() {
                                             verticalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
                                             Text(
-                                                text = "WELCOME TO v6.6.7",
+                                                text = "WELCOME TO v6.6.9",
                                                 color = colors.accent,
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 letterSpacing = 1.6.sp
                                             )
                                             Text(
-                                                text = if (isAr) "أهلاً بك في تحديث XYLORYN v6.6.7" else "What's New in XYLORYN v6.6.7",
+                                                text = if (isAr) "أهلاً بك في تحديث XYLORYN v6.6.9" else "What's New in XYLORYN v6.6.9",
                                                 color = colors.textPrimary,
                                                 fontSize = 18.sp,
                                                 fontWeight = FontWeight.Bold
@@ -348,31 +325,30 @@ class MainActivity : FragmentActivity() {
                                             ownerName = uiState.ownerName,
                                             status = uiState.vehicleStatus,
                                             language = uiState.language,
-                                            vehicleArrived = uiState.vehicleArrived,
-                                            isVideoLooping = uiState.isVideoLooping,
-                                            videoReplayTrigger = uiState.videoReplayTrigger,
-                                            showPhotoGallery = uiState.showPhotoGallery,
-                                            onPlaybackCompleted = viewModel::markVehicleArrived,
-                                            onToggleLoop = viewModel::toggleVideoLoop,
-                                            onReplayVideo = viewModel::replayVideo,
-                                            onSelectPhotoGallery = viewModel::setPhotoGalleryMode,
                                             onSecureNow = viewModel::secureVehicleNow,
                                             onToggleLock = viewModel::toggleLock,
-                                            xylorynPayPoints = uiState.xylorynPayPoints,
                                             engineWarmupSeconds = uiState.engineWarmupSeconds,
                                             onToggleLights = viewModel::toggleAllLights,
                                             onToggleEngine = viewModel::toggleEngineStart,
                                             sentryMode = uiState.sentryMode,
                                             valetMode = uiState.valetMode,
                                             guestKeyCode = uiState.guestKeyCode,
-                                            onOpenXylorynPay = openPayGuarded,
+                                            onOpenMap = { viewModel.selectTab(BottomTab.MAP) },
+                                            onOpenVehicleHealth = { viewModel.selectTab(BottomTab.VEHICLE) },
+                                            onOpenAi = { viewModel.selectTab(BottomTab.AI) },
+                                            contentPadding = innerPadding
+                                        )
+
+                                        BottomTab.MAP -> MapScreen(
+                                            language = uiState.language,
+                                            plan = uiState.scheduledTripPlan,
+                                            presets = uiState.tripPresets,
+                                            onSavePlan = viewModel::saveTripPlan,
+                                            onOpenAiVoice = { viewModel.selectTab(BottomTab.AI) },
                                             contentPadding = innerPadding
                                         )
 
                                         BottomTab.VEHICLE -> VehicleScreen(
-                                            scheduledTripPlan = uiState.scheduledTripPlan,
-                                            tripPresets = uiState.tripPresets,
-                                            onSaveTripPlan = viewModel::saveTripPlan,
                                             status = uiState.vehicleStatus,
                                             language = uiState.language,
                                             onRefreshTelemetry = viewModel::refreshDemoTelemetry,
@@ -382,12 +358,6 @@ class MainActivity : FragmentActivity() {
                                             onAskAiMechanic = viewModel::askProactiveMechanic,
                                             wearItems = uiState.wearItems,
                                             gloveboxDocs = uiState.gloveboxDocs,
-                                            speedLimitEnabled = uiState.speedLimitEnabled,
-                                            speedLimitKmh = uiState.speedLimitKmh,
-                                            geofenceEnabled = uiState.geofenceEnabled,
-                                            geofenceRadiusKm = uiState.geofenceRadiusKm,
-                                            onSetSpeedLimit = viewModel::setSpeedLimitConfig,
-                                            onSetGeofence = viewModel::setGeofenceConfig,
                                             contentPadding = innerPadding
                                         )
 
@@ -494,7 +464,7 @@ class MainActivity : FragmentActivity() {
                                             onUpdateWebRemote = viewModel::setWebRemoteConfig,
                                             onUpdateGeminiApiKey = viewModel::updateGeminiApiKey,
                                             onUpdateAppPasscode = viewModel::updateAppPasscode,
-                                            onOpenXylorynPay = openPayGuarded,
+                                            onOpenXylorynPay = {},
                                             onSelectAppearanceMode = viewModel::setAppearanceMode,
                                             onSelectThemePalette = viewModel::setThemePalette,
                                             onSelectLanguage = viewModel::setLanguage,

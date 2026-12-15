@@ -1,6 +1,5 @@
 package com.xyloryn.owner.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,35 +22,33 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Build
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Timeline
-import androidx.compose.material.icons.rounded.TireRepair
-import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -59,16 +56,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xyloryn.owner.R
-import com.xyloryn.owner.domain.model.ScheduledTripPlan
-import com.xyloryn.owner.domain.model.TripRoutePreset
-import com.xyloryn.owner.features.vehicle.ui.components.CruiseControlCard
-import com.xyloryn.owner.features.vehicle.ui.components.TripPlannerMapCard
 import com.xyloryn.owner.i18n.LocalStrings
 import com.xyloryn.owner.i18n.formatLocalizedNumber
 import com.xyloryn.owner.model.AppLanguage
 import com.xyloryn.owner.model.GloveboxDoc
 import com.xyloryn.owner.model.ServiceRecord
-import com.xyloryn.owner.model.TireStatus
 import com.xyloryn.owner.model.VehicleStatusData
 import com.xyloryn.owner.model.WearItem
 import com.xyloryn.owner.ui.theme.LiquidGlassCard
@@ -86,22 +78,12 @@ fun VehicleScreen(
     onAskAiMechanic: () -> Unit,
     wearItems: List<WearItem>,
     gloveboxDocs: List<GloveboxDoc>,
-    speedLimitEnabled: Boolean,
-    speedLimitKmh: Int,
-    geofenceEnabled: Boolean,
-    geofenceRadiusKm: Int,
-    onSetSpeedLimit: (Boolean, Int) -> Unit,
-    onSetGeofence: (Boolean, Int) -> Unit,
-    scheduledTripPlan: ScheduledTripPlan = ScheduledTripPlan(),
-    tripPresets: List<TripRoutePreset> = emptyList(),
-    onSaveTripPlan: (ScheduledTripPlan) -> Unit = {},
     contentPadding: PaddingValues
 ) {
     val s = LocalStrings.current
     val colors = LocalXylorynColors.current
     val isAr = language == AppLanguage.AR
     var gloveboxUnlocked by remember { mutableStateOf(false) }
-    var statusSubTab by remember { mutableIntStateOf(0) } // 0 = Vehicle Status, 1 = TPMS
 
     Column(
         modifier = Modifier
@@ -121,16 +103,15 @@ fun VehicleScreen(
         ) {
             Column {
                 Text(
-                    text = s.vehicleStatusTitle,
+                    text = s.vehicleModel,
                     color = colors.textPrimary,
-                    fontSize = 24.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = s.vehicleModel,
+                    text = if (isAr) "هوية وصحة المركبة" else "Car ID & Overall Health",
                     color = colors.textSecondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
+                    fontSize = 12.sp
                 )
             }
 
@@ -144,378 +125,317 @@ fun VehicleScreen(
             }
         }
 
-        // Segmented Toggle (Vehicle Status | TPMS) — inspired by reference
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(colors.glassSurface)
-                .border(1.dp, colors.glassBorder, RoundedCornerShape(16.dp))
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        // Car ID Card (inspired by reference: Connected dot, model, fuel bar, car photo on right)
+        LiquidGlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = 16.dp
         ) {
-            listOf(
-                0 to (if (isAr) "حالة المركبة" else "Vehicle Status"),
-                1 to (if (isAr) "ضغط الإطارات TPMS" else "Tire Pressure")
-            ).forEach { (idx, label) ->
-                val selected = statusSubTab == idx
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (selected) colors.accent else Color.Transparent)
-                        .clickable { statusSubTab = idx }
-                        .padding(vertical = 10.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (idx == 0) Icons.Rounded.DirectionsCar else Icons.Rounded.TireRepair,
-                            contentDescription = null,
-                            tint = if (selected) Color.White else colors.textSecondary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = label,
-                            color = if (selected) Color.White else colors.textSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-        }
-
-        if (statusSubTab == 0) {
-            // Top-Down Interactive Vehicle Status Diagram (inspired by reference)
-            LiquidGlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = 14.dp
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(250.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(Color(0xFF0A0D13)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.car_top_transparent),
-                            contentDescription = "XYLORYN Top-Down Diagram",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 40.dp, vertical = 8.dp)
-                        )
-
-                        // Left Callout: Door / Lock State
-                        StatusCalloutBadge(
-                            text = if (status.doorsLocked) {
-                                if (isAr) "الأبواب مقفلة" else "Doors locked"
-                            } else {
-                                if (isAr) "الباب مفتوح" else "Door unlocked"
-                            },
-                            isAlert = !status.doorsLocked,
-                            modifier = Modifier
-                                .align(Alignment.CenterStart)
-                                .padding(start = 10.dp)
-                        )
-
-                        // Right Callout: Trunk State
-                        StatusCalloutBadge(
-                            text = if (status.trunkOpen) {
-                                if (isAr) "الشنطة مفتوحة" else "Trunk open"
-                            } else {
-                                if (isAr) "الشنطة مغلقة" else "Trunk closed"
-                            },
-                            isAlert = status.trunkOpen,
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(end = 10.dp, bottom = 26.dp)
-                        )
-                    }
-
-                    // Quick Status Pills (Vehicle Lock + Climate)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(colors.glassElevated)
-                                .border(1.dp, colors.glassBorder, RoundedCornerShape(14.dp))
-                                .clickable(onClick = onToggleLock)
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = if (status.doorsLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                                contentDescription = null,
-                                tint = if (status.doorsLocked) Color(0xFF10B981) else Color(0xFFF59E0B),
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (status.doorsLocked) s.lockedLabel else s.unlockedLabel,
-                                color = colors.textPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(colors.glassElevated)
-                                .border(1.dp, colors.glassBorder, RoundedCornerShape(14.dp))
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AcUnit,
-                                contentDescription = null,
-                                tint = if (status.climateActive) colors.accent else colors.textSecondary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (status.climateActive) {
-                                    if (isAr) "المناخ يعمل ${status.climateTempC}°" else "Climate on ${status.climateTempC}°"
-                                } else {
-                                    if (isAr) "المناخ متوقف" else "Climate off"
-                                },
-                                color = colors.textPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-
-                    Button(
-                        onClick = onRefreshTelemetry,
-                        modifier = Modifier.fillMaxWidth().height(46.dp),
-                        shape = RoundedCornerShape(24.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.accent,
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Text(
-                            text = if (isAr) "تحديث حالة السيارة الآن" else "Refresh Full Status",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-        } else {
-            // TPMS Tab inside Vehicle Status
-            LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(220.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(Color(0xFF0A0D13)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.car_top_transparent),
-                            contentDescription = "XYLORYN TPMS View",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 44.dp, vertical = 8.dp)
-                        )
-                        TireBadgeOverlay(status.tireFL, if (isAr) "أمامي شمال" else "FL", Modifier.align(Alignment.TopStart).padding(12.dp))
-                        TireBadgeOverlay(status.tireFR, if (isAr) "أمامي يمين" else "FR", Modifier.align(Alignment.TopEnd).padding(12.dp))
-                        TireBadgeOverlay(status.tireRL, if (isAr) "خلفي شمال" else "RL", Modifier.align(Alignment.BottomStart).padding(12.dp))
-                        TireBadgeOverlay(status.tireRR, if (isAr) "خلفي يمين" else "RR", Modifier.align(Alignment.BottomEnd).padding(12.dp))
-                    }
-                    Text(
-                        text = if (isAr) "لضبط أو اختبار الإطارات، افتح تبويب التحكم" else "Manage tire inflation & puncture tests from the Controls tab.",
-                        color = colors.textSecondary,
-                        fontSize = 11.sp
-                    )
-                }
-            }
-        }
-
-        // Diagnostics Banner
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth(), highlightAccent = status.checkEngineWarning) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val chkActive = status.checkEngineWarning
-                    val indicatorColor = if (chkActive) Color(0xFFF59E0B) else Color(0xFF10B981)
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(indicatorColor.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(
-                            imageVector = if (chkActive) Icons.Rounded.Warning else Icons.Rounded.CheckCircle,
-                            contentDescription = "Check Engine",
-                            tint = indicatorColor,
-                            modifier = Modifier.size(22.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF10B981))
                         )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
                         Text(
-                            text = if (chkActive) "CHECK ENGINE" else s.vehicleStatusHealthy,
-                            color = if (chkActive) Color(0xFFF59E0B) else colors.textPrimary,
-                            fontSize = 13.sp,
+                            text = if (isAr) "متصل" else "Connected",
+                            color = Color(0xFF10B981),
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
+                    }
+
+                    Text(
+                        text = "XYLORYN SUPER EDITION",
+                        color = colors.textPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Rounded.LocalGasStation, contentDescription = null, tint = colors.accent, modifier = Modifier.size(14.dp))
+                            Text(
+                                text = "${formatLocalizedNumber(status.fuelPercent, language)}%",
+                                color = colors.accent,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "• ${formatLocalizedNumber(status.rangeKm, language)} ${s.rangeUnitKm}",
+                                color = colors.textSecondary,
+                                fontSize = 11.sp
+                            )
+                        }
+                        LinearProgressIndicator(
+                            progress = { status.fuelPercent / 100f },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(50)),
+                            color = colors.accent,
+                            trackColor = colors.subtleDivider
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clickable(onClick = onToggleLock)
+                    ) {
+                        Icon(
+                            imageVector = if (status.doorsLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                            contentDescription = null,
+                            tint = if (status.doorsLocked) Color(0xFF10B981) else Color(0xFFF59E0B),
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = if (isAr) {
-                                "المحرك: ${if (status.engineRunning) "يعمل (${status.engineTempC}°C)" else "متوقف"} • العداد: ${formatLocalizedNumber(status.odometerKm, language)} ${s.rangeUnitKm}"
+                            text = if (status.doorsLocked) s.lockedLabel else s.unlockedLabel,
+                            color = colors.textSecondary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(10.dp))
+
+                // Our Car Photo blended seamlessly on the right
+                Box(
+                    modifier = Modifier
+                        .width(136.dp)
+                        .height(104.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.car_angle_45_1),
+                        contentDescription = s.vehicleModel,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(colors.glassSurface, Color.Transparent)
+                                )
+                            )
+                    )
+                }
+            }
+        }
+
+        // "Overall car health" Section (inspired by reference)
+        val hasFault = status.checkEngineWarning
+        LiquidGlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            highlightAccent = hasFault,
+            contentPadding = 16.dp
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = if (isAr) "الحالة العامة للسيارة" else "Overall car health",
+                            color = colors.textPrimary,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(if (hasFault) Color(0xFFEF4444) else Color(0xFF10B981))
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (hasFault) (if (isAr) "يحتاج فحص" else "Attention") else (if (isAr) "ممتاز" else "Healthy"),
+                                color = if (hasFault) Color(0xFFEF4444) else Color(0xFF10B981),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            text = if (hasFault) {
+                                if (isAr) "تم رصد تنبيه في نظام المحرك" else "1 diagnostic alert detected"
                             } else {
-                                "Engine: ${if (status.engineRunning) "Running (${status.engineTempC}°C)" else "Off"} • Odo: ${formatLocalizedNumber(status.odometerKm, language)} ${s.rangeUnitKm}"
+                                if (isAr) "لم يتم العثور على أي أعطال" else "0 faults were found"
                             },
                             color = colors.textSecondary,
                             fontSize = 11.sp
                         )
                     }
-                }
-                LiquidGlassPill(
-                    selected = status.checkEngineWarning,
-                    onClick = onToggleCheckEngineTest
-                ) {
-                    Text(
-                        text = if (status.checkEngineWarning) (if (isAr) "إطفاء" else "Clear") else (if (isAr) "اختبار" else "Test"),
-                        color = if (status.checkEngineWarning) Color(0xFFF59E0B) else colors.accent,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
 
-        // Fuel & Battery Status Cards
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            LiquidGlassCard(modifier = Modifier.weight(1f)) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.LocalGasStation, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(s.fuelLabel, color = colors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    }
-                    Text("${formatLocalizedNumber(status.fuelPercent, language)}%", color = colors.textPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    LinearProgressIndicator(
-                        progress = { status.fuelPercent / 100f },
-                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
-                        color = colors.accent,
-                        trackColor = colors.subtleDivider
-                    )
-                    Text("${formatLocalizedNumber(status.rangeKm, language)} ${s.rangeUnitKm}", color = colors.textSecondary, fontSize = 11.sp)
-                }
-            }
-
-            LiquidGlassCard(modifier = Modifier.weight(1f)) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.BatteryChargingFull, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(s.batteryLabel, color = colors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    }
-                    Text("${formatLocalizedNumber(status.batteryPercent, language)}%", color = colors.textPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    LinearProgressIndicator(
-                        progress = { status.batteryPercent / 100f },
-                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
-                        color = Color(0xFF10B981),
-                        trackColor = colors.subtleDivider
-                    )
-                    Text(status.batteryVoltage, color = colors.textSecondary, fontSize = 11.sp)
-                }
-            }
-        }
-
-        // Embedded Google Maps Navigation & Trip Planner
-        TripPlannerMapCard(
-            language = language,
-            plan = scheduledTripPlan,
-            presets = tripPresets,
-            onSavePlan = onSaveTripPlan
-        )
-
-        // Cruise Control & Geofence
-        CruiseControlCard(
-            language = language,
-            speedLimitEnabled = speedLimitEnabled,
-            speedLimitKmh = speedLimitKmh,
-            geofenceEnabled = geofenceEnabled,
-            geofenceRadiusKm = geofenceRadiusKm,
-            onSetSpeedLimit = onSetSpeedLimit,
-            onSetGeofence = onSetGeofence
-        )
-
-        // Trip Telemetry Summary
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Route, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(s.tripInfoTitle, color = colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                }
-                InfoRow(s.tripDistanceLabel, "${formatLocalizedNumber(status.tripDistanceKm, language)} ${s.rangeUnitKm}")
-                InfoRow(s.tripDurationLabel, "${formatLocalizedNumber(status.tripDurationMin, language)} min")
-                InfoRow(s.tripAvgSpeedLabel, "${formatLocalizedNumber(status.tripAvgSpeedKmh, language)} km/h")
-                InfoRow(s.odometerLabel, "${formatLocalizedNumber(status.odometerKm, language)} ${s.rangeUnitKm}")
-            }
-        }
-
-        // Service Timeline (7% XYLORYN PAY)
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Build, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
+                    LiquidGlassPill(
+                        selected = hasFault,
+                        onClick = onToggleCheckEngineTest
+                    ) {
                         Text(
-                            text = if (isAr) "جدول الصيانة (خصم 7%)" else "Service Timeline (7% Discount)",
-                            color = colors.textPrimary,
-                            fontSize = 15.sp,
+                            text = if (hasFault) (if (isAr) "إلغاء الاختبار" else "Clear Test") else (if (isAr) "اختبار عطل" else "Test Fault"),
+                            color = if (hasFault) Color(0xFFEF4444) else colors.accent,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    if (status.checkEngineWarning) {
-                        LiquidGlassPill(selected = true, onClick = onAskAiMechanic) {
+                }
+
+                // Diagnostic Detail Card (inspired by P0671 card)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFF121620))
+                        .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(16.dp))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (hasFault) "P0671" else "SYS-OK",
+                            color = Color.White,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (hasFault) Color(0xFFEF4444) else Color(0xFF10B981))
+                                .padding(horizontal = 10.dp, vertical = 3.dp)
+                        ) {
                             Text(
-                                text = if (isAr) "اسأل الميكانيكي الذكي" else "Ask AI Mechanic",
-                                color = colors.accent,
-                                fontSize = 11.sp,
+                                text = if (hasFault) (if (isAr) "حرج" else "critical") else (if (isAr) "سليم" else "optimal"),
+                                color = Color.White,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
+
+                    Text(
+                        text = if (hasFault) {
+                            if (isAr) "تنبيه اختباري في دائرة الإشعال / المحرك" else "Diagnostic Test Alert — Powertrain Sensor Circuit"
+                        } else {
+                            if (isAr) "جميع الأنظمة الميكانيكية والإلكترونية تعمل بكفاءة" else "All powertrain, battery & chassis systems nominal"
+                        },
+                        color = Color(0xFFD1D5DB),
+                        fontSize = 12.sp
+                    )
+
+                    Text(
+                        text = if (isAr) "آخر قراءة عند: ${formatLocalizedNumber(status.odometerKm, language)} ${s.rangeUnitKm}"
+                        else "Last occurred at ${formatLocalizedNumber(status.odometerKm, language)} ${s.rangeUnitKm}",
+                        color = Color(0xFF9CA3AF),
+                        fontSize = 11.sp
+                    )
+
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onRefreshTelemetry)
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Schedule, contentDescription = null, tint = Color(0xFF9CA3AF), modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(if (isAr) "البيانات الحية" else "Fault Live Data", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        }
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = Color(0xFF9CA3AF), modifier = Modifier.size(18.dp))
+                    }
+
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onAskAiMechanic)
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Search, contentDescription = null, tint = Color(0xFF9CA3AF), modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(if (isAr) "اسأل الميكانيكي الذكي" else "Search for more with AI", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        }
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = Color(0xFF9CA3AF), modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+
+        // 2-Column Status & Stats (inspired by reference)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            LiquidGlassCard(modifier = Modifier.weight(1f), contentPadding = 14.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.BatteryChargingFull, contentDescription = null, tint = colors.accent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(if (isAr) "الحالة" else "Status", color = colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                    InfoRow(if (isAr) "المحرك" else "Engine", if (status.engineRunning) "${status.engineTempC}°C" else (if (isAr) "إيقاف" else "Off"))
+                    InfoRow(if (isAr) "البطارية" else "Battery", status.batteryVoltage)
+                    InfoRow(if (isAr) "التكييف" else "Climate", "${status.climateTempC}°C")
+                }
+            }
+
+            LiquidGlassCard(modifier = Modifier.weight(1f), contentPadding = 14.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Route, contentDescription = null, tint = colors.accent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(if (isAr) "الإحصائيات" else "Stats", color = colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                    InfoRow(if (isAr) "الرحلة" else "Trip", "${formatLocalizedNumber(status.tripDistanceKm, language)} km")
+                    InfoRow(if (isAr) "السرعة" else "Avg", "${formatLocalizedNumber(status.tripAvgSpeedKmh, language)} km/h")
+                    InfoRow(if (isAr) "العداد" else "Odo", "${formatLocalizedNumber(status.odometerKm, language)} km")
+                }
+            }
+        }
+
+        // Service Timeline (without XYLORYN PAY)
+        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Build, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (isAr) "جدول الصيانة" else "Service Timeline",
+                        color = colors.textPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
                 serviceRecords.forEach { rec ->
                     Row(
@@ -523,13 +443,11 @@ fun VehicleScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(if (isAr) rec.titleAr else rec.titleEn, color = colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Text(if (isAr) rec.statusAr else rec.statusEn, color = colors.textSecondary, fontSize = 11.sp)
                         }
-                        LiquidGlassPill {
-                            Text("XYLORYN PAY -7%", color = colors.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        }
+                        Icon(Icons.Rounded.Info, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
                     }
                 }
             }
@@ -637,50 +555,6 @@ fun VehicleScreen(
                 InfoRow(s.specBrakesLabel, s.specBrakesVal)
             }
         }
-    }
-}
-
-@Composable
-private fun StatusCalloutBadge(
-    text: String,
-    isAlert: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val bg = if (isAlert) Color(0xCCF59E0B) else Color(0xCC181C26)
-    val border = if (isAlert) Color(0xFFF59E0B) else Color.White.copy(alpha = 0.25f)
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(bg)
-            .border(BorderStroke(1.dp, border), RoundedCornerShape(10.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp)
-    ) {
-        Text(
-            text = text,
-            color = Color.White,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
-}
-
-@Composable
-private fun TireBadgeOverlay(
-    tire: TireStatus,
-    posLabel: String,
-    modifier: Modifier = Modifier
-) {
-    val color = if (tire.punctured) Color(0xFFEF4444) else Color(0xFF10B981)
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xCC141822))
-            .border(1.dp, color.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(posLabel, color = Color.White.copy(alpha = 0.7f), fontSize = 10.sp, fontWeight = FontWeight.Medium)
-        Text("${tire.psi} PSI", color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
 

@@ -1,16 +1,13 @@
 package com.xyloryn.owner.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +15,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,20 +27,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Autorenew
-import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Collections
+import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.LocalGasStation
+import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -64,14 +57,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,7 +80,6 @@ import com.xyloryn.owner.i18n.formatLocalizedNumber
 import com.xyloryn.owner.model.AppLanguage
 import com.xyloryn.owner.model.VehicleStatusData
 import com.xyloryn.owner.ui.components.XylorynCompanyLogo
-import com.xyloryn.owner.ui.components.XylorynVideoShowroom
 import com.xyloryn.owner.ui.theme.LiquidGlassCard
 import com.xyloryn.owner.ui.theme.LiquidGlassPill
 import com.xyloryn.owner.ui.theme.LocalXylorynColors
@@ -94,32 +90,26 @@ fun HomeScreen(
     ownerName: String,
     status: VehicleStatusData,
     language: AppLanguage,
-    vehicleArrived: Boolean,
-    isVideoLooping: Boolean,
-    videoReplayTrigger: Int,
-    showPhotoGallery: Boolean,
-    onPlaybackCompleted: () -> Unit,
-    onToggleLoop: () -> Unit,
-    onReplayVideo: () -> Unit,
-    onSelectPhotoGallery: (Boolean) -> Unit,
     onSecureNow: () -> Unit,
     onToggleLock: () -> Unit,
-    xylorynPayPoints: Int,
     engineWarmupSeconds: Int,
     onToggleLights: () -> Unit,
     onToggleEngine: () -> Unit,
     sentryMode: Boolean = false,
     valetMode: Boolean = false,
     guestKeyCode: String? = null,
-    onOpenXylorynPay: () -> Unit,
+    onOpenMap: () -> Unit = {},
+    onOpenVehicleHealth: () -> Unit = {},
+    onOpenAi: () -> Unit = {},
     contentPadding: PaddingValues
 ) {
     val s = LocalStrings.current
     val colors = LocalXylorynColors.current
     val haptic = LocalHapticFeedback.current
+    val uriHandler = LocalUriHandler.current
     val isAr = language == AppLanguage.AR
 
-    var homeSubTab by remember { mutableIntStateOf(0) } // 0 = My Vehicle, 1 = Quick Controls, 2 = XYLORYN Pay
+    var homeSubTab by remember { mutableIntStateOf(0) } // 0 = My Vehicle, 1 = Controls, 2 = Help Center
     var flashPulse by remember { mutableStateOf(false) }
     LaunchedEffect(flashPulse) {
         if (flashPulse) {
@@ -140,7 +130,7 @@ fun HomeScreen(
             .padding(bottom = contentPadding.calculateBottomPadding())
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Brand & Telemetry Header (Clean MyVehicle style)
         Row(
@@ -153,10 +143,10 @@ fun HomeScreen(
                 modifier = Modifier.weight(1f)
             ) {
                 XylorynCompanyLogo(
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(38.dp),
                     contentDescription = s.brandName
                 )
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Text(
                         text = s.brandName,
@@ -179,16 +169,12 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "🔋 ${formatLocalizedNumber(status.batteryPercent, language)}%",
-                            color = Color(0xFF10B981),
+                            text = "⛽ ${formatLocalizedNumber(status.fuelPercent, language)}%",
+                            color = colors.textPrimary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold
                         )
-                        Text(
-                            text = "•",
-                            color = colors.textSecondary,
-                            fontSize = 11.sp
-                        )
+                        Text("|", color = colors.textSecondary, fontSize = 11.sp)
                         Text(
                             text = "${formatLocalizedNumber(status.rangeKm, language)} ${s.rangeUnitKm}",
                             color = colors.textPrimary,
@@ -207,7 +193,7 @@ fun HomeScreen(
                 .ifEmpty { "XY" }
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
                     .background(colors.glassElevated)
                     .border(1.dp, colors.glassBorder, CircleShape),
@@ -216,173 +202,61 @@ fun HomeScreen(
                 Text(
                     text = initials,
                     color = colors.textPrimary,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
         }
 
-        // Video / Multi-Angle Photo Showroom Card
-        LiquidGlassCard(
+        // Seamless XYLORYN Car Image Blended Directly Into App Background (No video/gallery/box)
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(16f / 9f),
-            contentPadding = 0.dp,
-            highlightAccent = false
+                .height(175.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                if (!showPhotoGallery) {
-                    XylorynVideoShowroom(
-                        modifier = Modifier.fillMaxSize(),
-                        isLooping = isVideoLooping,
-                        replayTrigger = videoReplayTrigger,
-                        onPlaybackCompleted = onPlaybackCompleted
+            Image(
+                painter = painterResource(id = R.drawable.car_angle_45_1),
+                contentDescription = s.vehicleModel,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            // Radial + Edge Vignette to blend seamlessly into colors.background
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                colors.background,
+                                Color.Transparent,
+                                Color.Transparent,
+                                colors.background
+                            )
+                        )
                     )
-
-                    LiquidGlassPill(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(10.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(if (vehicleArrived) Color(0xFF10B981) else colors.accent)
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                colors.background,
+                                Color.Transparent,
+                                Color.Transparent,
+                                colors.background
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (vehicleArrived && !isVideoLooping) s.vehicleParked else s.vehicleArriving,
-                                color = colors.textPrimary,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        LiquidGlassPill(selected = isVideoLooping, onClick = onToggleLoop) {
-                            Icon(
-                                imageVector = Icons.Rounded.Autorenew,
-                                contentDescription = s.loopVideo,
-                                tint = if (isVideoLooping) colors.accent else colors.textPrimary,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                        LiquidGlassPill(onClick = onReplayVideo) {
-                            Icon(
-                                imageVector = Icons.Rounded.Replay,
-                                contentDescription = s.replayVideo,
-                                tint = colors.textPrimary,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                    }
-                } else {
-                    val angles = remember {
-                        listOf(
-                            R.drawable.car_angle_45_1 to "45° 1",
-                            R.drawable.car_front to "Front",
-                            R.drawable.car_angle_45_2 to "45° 2",
-                            R.drawable.car_side_1 to "Side L",
-                            R.drawable.car_side_2 to "Side R",
-                            R.drawable.car_rear to "Rear",
-                            R.drawable.car_angle_45_3 to "45° 3",
-                            R.drawable.car_angle_45_4 to "45° 4",
-                            R.drawable.car_angle_45_5 to "45° 5"
                         )
-                    }
-                    var selectedIdx by remember { mutableIntStateOf(0) }
-                    var scale by remember { mutableFloatStateOf(1f) }
-
-                    Image(
-                        painter = painterResource(id = angles[selectedIdx].first),
-                        contentDescription = s.vehicleModel,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer(scaleX = scale, scaleY = scale)
-                            .pointerInput(selectedIdx) {
-                                detectTransformGestures { _, _, zoom, _ ->
-                                    scale = (scale * zoom).coerceIn(1f, 3f)
-                                }
-                            }
-                            .pointerInput(selectedIdx) {
-                                detectTapGestures(onDoubleTap = { scale = 1f })
-                            }
                     )
-
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        angles.forEachIndexed { idx, (_, label) ->
-                            LiquidGlassPill(
-                                selected = selectedIdx == idx,
-                                onClick = {
-                                    selectedIdx = idx
-                                    scale = 1f
-                                }
-                            ) {
-                                Text(
-                                    text = label,
-                                    color = if (selectedIdx == idx) colors.accent else colors.textPrimary,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Video / Photos Toggle
-                Row(
-                    modifier = Modifier
-                        .align(if (showPhotoGallery) Alignment.TopEnd else Alignment.BottomEnd)
-                        .padding(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    LiquidGlassPill(
-                        selected = !showPhotoGallery,
-                        onClick = { onSelectPhotoGallery(false) }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.PlayCircle,
-                            contentDescription = s.modeVideo,
-                            tint = if (!showPhotoGallery) colors.accent else colors.textPrimary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                    LiquidGlassPill(
-                        selected = showPhotoGallery,
-                        onClick = { onSelectPhotoGallery(true) }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Collections,
-                            contentDescription = s.modePhotos,
-                            tint = if (showPhotoGallery) colors.accent else colors.textPrimary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                }
-            }
+            )
         }
 
-        // Sub-navigation Tabs (My Vehicle | Controls | XYLORYN Pay)
+        // Sub-navigation Tabs (My Vehicle | Controls | Help Center)
         val subTabs = if (isAr) {
-            listOf("سيارتي", "تحكم سريع", "XYLORYN PAY")
+            listOf("سيارتي", "التحكم", "مركز المساعدة")
         } else {
-            listOf("My Vehicle", "Controls", "XYLORYN Pay")
+            listOf("My Vehicle", "Controls", "Help Center")
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -405,20 +279,19 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.height(6.dp))
                     Box(
                         modifier = Modifier
-                            .width(if (selected) 46.dp else 0.dp)
+                            .width(if (selected) 52.dp else 0.dp)
                             .height(2.dp)
                             .clip(CircleShape)
-                            .background(if (selected) colors.accent else Color.Transparent)
+                            .background(if (selected) Color.White else Color.Transparent)
                     )
                 }
             }
         }
 
         if (homeSubTab == 0) {
-            // Circular Command Hub (Lock - Large Center Start - Lights/Unlock)
+            // Circular Command Hub (Lock - Large Center Start - Unlock)
             val isLocked = status.doorsLocked
             val engineOn = status.engineRunning
-            val lightsActive = status.headlightsOn || status.taillightsOn
             var holdProgress by remember { mutableFloatStateOf(0f) }
             var isHoldingEngine by remember { mutableStateOf(false) }
 
@@ -447,31 +320,33 @@ fun HomeScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = 2.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Left Circle: Lock / Unlock
+                // Left Circle: Lock
                 CircularRemoteButton(
-                    icon = if (isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                    label = if (isLocked) (if (isAr) "مقفول" else "Locked") else (if (isAr) "مفتوح" else "Unlocked"),
+                    icon = Icons.Rounded.Lock,
+                    label = s.lockAction,
                     active = isLocked,
                     accent = colors.accent,
                     onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        flashPulse = true
-                        onToggleLock()
+                        if (!isLocked) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            flashPulse = true
+                            onToggleLock()
+                        }
                     }
                 )
 
                 // Center Large Circle: Engine Start / Stop
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(96.dp)
+                            .size(92.dp)
                             .shadow(
                                 elevation = if (engineOn) 18.dp else 8.dp,
                                 shape = CircleShape,
@@ -483,14 +358,14 @@ fun HomeScreen(
                                     colors = if (engineOn) {
                                         listOf(colors.accent, colors.accent.copy(alpha = 0.72f))
                                     } else {
-                                        listOf(colors.glassElevated, colors.glassSurface)
+                                        listOf(Color(0xFF232732), Color(0xFF13161E))
                                     }
                                 )
                             )
                             .border(
                                 BorderStroke(
                                     width = if (engineOn) 2.dp else 1.5.dp,
-                                    color = if (engineOn) Color.White.copy(alpha = 0.5f) else colors.glassBorder
+                                    color = if (engineOn) Color.White.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.14f)
                                 ),
                                 shape = CircleShape
                             )
@@ -522,17 +397,13 @@ fun HomeScreen(
                             Icon(
                                 imageVector = Icons.Rounded.PowerSettingsNew,
                                 contentDescription = null,
-                                tint = if (engineOn) Color.White else colors.textPrimary,
-                                modifier = Modifier.size(28.dp)
+                                tint = Color.White,
+                                modifier = Modifier.size(26.dp)
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = if (engineOn) {
-                                    if (isAr) "إيقاف" else "Stop"
-                                } else {
-                                    if (isAr) "تشغيل" else "Start"
-                                },
-                                color = if (engineOn) Color.White else colors.textPrimary,
+                                text = if (engineOn) (if (isAr) "إيقاف" else "Stop") else (if (isAr) "تشغيل" else "Start"),
+                                color = Color.White,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -549,62 +420,46 @@ fun HomeScreen(
                     }
                 }
 
-                // Right Circle: Lights
+                // Right Circle: Unlock
                 CircularRemoteButton(
-                    icon = Icons.Rounded.Lightbulb,
-                    label = s.lightsAction,
-                    active = lightsActive,
-                    accent = colors.accent,
+                    icon = Icons.Rounded.LockOpen,
+                    label = s.unlockAction,
+                    active = !isLocked,
+                    accent = Color(0xFFF59E0B),
                     onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        flashPulse = true
-                        onToggleLights()
+                        if (isLocked) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            flashPulse = true
+                            onToggleLock()
+                        }
                     }
                 )
             }
 
-            // Active Modes Badges (only when active)
             if (sentryMode || valetMode || guestKeyCode != null) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (sentryMode) {
                         LiquidGlassPill(selected = true) {
-                            Text(
-                                text = if (isAr) "🛡️ الحراسة نشطة" else "🛡️ Sentry Armed",
-                                color = colors.accent,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Text(if (isAr) "🛡️ الحراسة نشطة" else "🛡️ Sentry Armed", color = colors.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     if (valetMode) {
                         LiquidGlassPill(selected = true) {
-                            Text(
-                                text = if (isAr) "🔒 وضع الفاليه" else "🔒 Valet Active",
-                                color = Color(0xFFF59E0B),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Text(if (isAr) "🔒 وضع الفاليه" else "🔒 Valet Active", color = Color(0xFFF59E0B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     if (guestKeyCode != null) {
                         LiquidGlassPill {
-                            Text(
-                                text = "🔑 $guestKeyCode",
-                                color = colors.textPrimary,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Text("🔑 $guestKeyCode", color = colors.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
             }
 
-            // "Everything Looks Good" Vehicle Health & Fuel/Battery Card (inspired by reference)
+            // "Everything Looks Good" Card (matching reference)
             val needsAttention = !status.doorsLocked || status.headlightsOn || status.checkEngineWarning
             LiquidGlassCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -634,7 +489,7 @@ fun HomeScreen(
                                     !status.doorsLocked -> s.smartReminderUnlocked
                                     status.headlightsOn -> s.smartReminderLights
                                     else -> if (isAr) "سيارتك XYLORYN مؤمّنة بالكامل ولا توجد أعطال"
-                                    else "Your XYLORYN is secured and has no health issues"
+                                    else "Your vehicle is secured and has no health issues"
                                 },
                                 color = colors.textSecondary,
                                 fontSize = 12.sp,
@@ -645,37 +500,36 @@ fun HomeScreen(
                             imageVector = if (needsAttention) Icons.Rounded.Warning else Icons.Rounded.CheckCircle,
                             contentDescription = null,
                             tint = if (needsAttention) Color(0xFFF59E0B) else Color(0xFF10B981),
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                     }
 
-                    // Fuel & Range Bar
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        LinearProgressIndicator(
-                            progress = { status.fuelPercent / 100f },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(50)),
-                            color = Color(0xFF10B981),
-                            trackColor = colors.subtleDivider
+                    LinearProgressIndicator(
+                        progress = { status.fuelPercent / 100f },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(50)),
+                        color = Color(0xFF60A5FA),
+                        trackColor = colors.subtleDivider
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${formatLocalizedNumber(status.fuelPercent, language)}% ${s.fuelLabel}",
+                            color = colors.textPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
                         )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "${formatLocalizedNumber(status.fuelPercent, language)}% ${s.fuelLabel} • ${formatLocalizedNumber(status.rangeKm, language)} ${s.rangeUnitKm}",
-                                color = colors.textPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "${formatLocalizedNumber(status.batteryPercent, language)}% (${status.batteryVoltage})",
-                                color = colors.textSecondary,
-                                fontSize = 11.sp
-                            )
-                        }
+                        Text(
+                            text = "${formatLocalizedNumber(status.batteryPercent, language)}% ${s.batteryLabel}",
+                            color = colors.textSecondary,
+                            fontSize = 11.sp
+                        )
                     }
 
                     HorizontalDivider(color = colors.subtleDivider)
@@ -695,50 +549,113 @@ fun HomeScreen(
                                 }
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Shield,
-                                        contentDescription = null,
-                                        tint = colors.accent,
-                                        modifier = Modifier.size(14.dp)
-                                    )
+                                    Icon(Icons.Rounded.Shield, contentDescription = null, tint = colors.accent, modifier = Modifier.size(14.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = s.smartReminderAction,
-                                        color = colors.accent,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    Text(s.smartReminderAction, color = colors.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         } else {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color(0xFF1C2331))
+                                    .clickable(onClick = onOpenVehicleHealth)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = if (isAr) "جدول الصيانة" else "Schedule Service",
+                                    color = Color(0xFF60A5FA),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.clickable(onClick = onOpenVehicleHealth)
+                        ) {
                             Text(
-                                text = if (status.climateActive) {
-                                    if (isAr) "المناخ نشط • ${status.climateTempC}°C" else "Climate Active • ${status.climateTempC}°C"
-                                } else {
-                                    if (isAr) "جاهز للانطلاق" else "Ready to Drive"
-                                },
-                                color = colors.textSecondary,
+                                text = if (isAr) "حالة المركبة" else "Vehicle Status",
+                                color = colors.textPrimary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium
                             )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
+                    }
+                }
+            }
 
-                        LiquidGlassPill(onClick = onOpenXylorynPay) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Rounded.WorkspacePremium,
-                                    contentDescription = null,
-                                    tint = Color(0xFFF6D365),
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = "XYLORYN PAY • $xylorynPayPoints",
-                                    color = colors.textPrimary,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+            // Location / Map Preview Card — clicking opens the Map screen!
+            LiquidGlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenMap),
+                contentPadding = 14.dp
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = Color(0xFF60A5FA), modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (isAr) "الموقع والخريطة" else "Location",
+                                color = colors.textPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = if (isAr) "عرض على الخريطة" else "View on Map",
+                                color = Color(0xFF60A5FA),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = Color(0xFF60A5FA), modifier = Modifier.size(18.dp))
+                        }
+                    }
+
+                    // Mini Dark Map Preview
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(92.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFF0D111A)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val w = size.width
+                            val h = size.height
+                            for (i in 1..4) {
+                                drawLine(Color(0xFF1A2233), Offset(0f, h * i / 5f), Offset(w, h * i / 5f), 2f)
+                                drawLine(Color(0xFF1A2233), Offset(w * i / 5f, 0f), Offset(w * i / 5f, h), 2f)
                             }
+                            val p = Path().apply {
+                                moveTo(w * 0.2f, h * 0.75f)
+                                cubicTo(w * 0.4f, h * 0.7f, w * 0.45f, h * 0.3f, w * 0.75f, h * 0.3f)
+                            }
+                            drawPath(p, Color(0xFF2563EB), style = Stroke(width = 6f, cap = StrokeCap.Round))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF2563EB)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -763,17 +680,9 @@ fun HomeScreen(
                                 contentColor = if (status.doorsLocked) Color.White else colors.textPrimary
                             )
                         ) {
-                            Icon(
-                                imageVector = if (status.doorsLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Icon(if (status.doorsLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (status.doorsLocked) s.unlockAction else s.lockAction,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Text(if (status.doorsLocked) s.unlockAction else s.lockAction, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Button(
                             onClick = {
@@ -795,83 +704,96 @@ fun HomeScreen(
 
                     HorizontalDivider(color = colors.subtleDivider)
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = if (status.doorsLocked) s.lockedLabel else s.unlockedLabel,
-                            color = colors.textPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = if (status.headlightsOn || status.taillightsOn) s.lightsOnLabel else s.lightsOffLabel,
-                            color = colors.textSecondary,
-                            fontSize = 13.sp
-                        )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(if (status.doorsLocked) s.lockedLabel else s.unlockedLabel, color = colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (status.headlightsOn || status.taillightsOn) s.lightsOnLabel else s.lightsOffLabel, color = colors.textSecondary, fontSize = 13.sp)
                     }
                 }
             }
         } else {
-            // XYLORYN Pay VIP Card Sub-tab
-            LiquidGlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                highlightAccent = true,
-                contentPadding = 18.dp
-            ) {
+            // Help Center Sub-tab: XYLORYN AI OR Contact Support Email
+            LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = if (isAr) "كيف يمكننا مساعدتك؟" else "How can we help you?",
+                        color = colors.textPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(colors.glassElevated)
+                            .border(1.dp, colors.glassBorder, RoundedCornerShape(16.dp))
+                            .clickable(onClick = onOpenAi)
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.WorkspacePremium,
-                                contentDescription = null,
-                                tint = Color(0xFFF6D365),
-                                modifier = Modifier.size(26.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Box(
+                                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(colors.accent.copy(alpha = 0.18f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
                             Column {
                                 Text(
-                                    text = "XYLORYN PAY",
-                                    color = Color(0xFFF6D365),
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.ExtraBold
+                                    text = if (isAr) "تحدث مع XYLORYN AI" else "Ask XYLORYN AI",
+                                    color = colors.textPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = if (isAr) "خصم 7% في مراكز XYLORYN الرسمية" else "7% Instant Discount at Official Centers",
+                                    text = if (isAr) "مساعدك الذكي الفوري لصيانة وتشغيل السيارة" else "Instant smart assistant for diagnostics & controls",
                                     color = colors.textSecondary,
                                     fontSize = 11.sp
                                 )
                             }
                         }
-                        Text(
-                            text = "$xylorynPayPoints PTS",
-                            color = colors.textPrimary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = colors.textSecondary)
                     }
 
-                    Button(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onOpenXylorynPay()
-                        },
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF14161E),
-                            contentColor = Color(0xFFF6D365)
-                        )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(colors.glassElevated)
+                            .border(1.dp, colors.glassBorder, RoundedCornerShape(16.dp))
+                            .clickable {
+                                runCatching { uriHandler.openUri("mailto:support@xyloryn.com?subject=XYLORYN%20Owner%20Support") }
+                            }
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = if (isAr) "فتح بطاقة XYLORYN PAY" else "Open XYLORYN PAY Pass",
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Box(
+                                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF2563EB).copy(alpha = 0.18f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.Email, contentDescription = null, tint = Color(0xFF60A5FA), modifier = Modifier.size(20.dp))
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = if (isAr) "تواصل عبر البريد الإلكتروني" else "Contact Our Email",
+                                    color = colors.textPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "support@xyloryn.com",
+                                    color = Color(0xFF60A5FA),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = colors.textSecondary)
                     }
                 }
             }

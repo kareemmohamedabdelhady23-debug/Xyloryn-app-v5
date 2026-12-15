@@ -24,8 +24,8 @@ data class OtaUpdateInfo(
 )
 
 object XylorynOtaUpdater {
-    const val CURRENT_VERSION = "6.6.7"
-    const val CURRENT_CODE = 667
+    const val CURRENT_VERSION = "6.6.9"
+    const val CURRENT_CODE = 669
     const val DEFAULT_MANIFEST_URL = "https://ntfy.sh/xyloryn-ota-v6/json?poll=1&since=24h"
 
 
