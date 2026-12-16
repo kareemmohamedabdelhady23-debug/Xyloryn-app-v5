@@ -102,7 +102,6 @@ fun SettingsWallpapersSection(
                 Triple("top_transparent", if (isAr) "سقف شفاف" else "Transparent Top", R.drawable.car_top_transparent),
                 Triple("front", if (isAr) "الواجهة الأمامية" else "Front Hyper", R.drawable.car_front),
                 Triple("angle1", if (isAr) "زاوية ٤٥°" else "Studio 45°", R.drawable.car_angle_45_1),
-                Triple("angle3", if (isAr) "سباق ليلي" else "Night Track", R.drawable.car_angle_45_3),
                 Triple("side", if (isAr) "الجانب الانسيابي" else "Aero Side", R.drawable.car_side_1),
                 Triple("rear", if (isAr) "الخلفية الحمراء" else "Rear Wing", R.drawable.car_rear)
             )

@@ -15,9 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -62,7 +62,7 @@ fun XylorynBottomBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             DockedTabItem(
-                icon = Icons.Rounded.DirectionsCar,
+                icon = Icons.Rounded.Home,
                 label = s.navHome,
                 selected = activeTab == BottomTab.HOME,
                 activeColor = activeColor,
@@ -80,7 +80,7 @@ fun XylorynBottomBar(
                 modifier = Modifier.weight(1f)
             )
             DockedTabItem(
-                icon = Icons.Rounded.FavoriteBorder,
+                icon = Icons.Rounded.DirectionsCar,
                 label = s.navVehicle,
                 selected = activeTab == BottomTab.VEHICLE,
                 activeColor = activeColor,
@@ -98,7 +98,7 @@ fun XylorynBottomBar(
                 modifier = Modifier.weight(1f)
             )
             DockedTabItem(
-                icon = Icons.Rounded.Menu,
+                icon = Icons.Rounded.Settings,
                 label = s.navSettings,
                 selected = activeTab == BottomTab.SETTINGS,
                 activeColor = activeColor,

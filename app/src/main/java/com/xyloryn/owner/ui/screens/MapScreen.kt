@@ -4,7 +4,10 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Looper
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
@@ -120,6 +123,23 @@ fun MapScreen(
                 hasLiveGps = true
                 mapRefreshTick++
             }
+            val listener = object : LocationListener {
+                override fun onLocationChanged(location: Location) {
+                    userLat = location.latitude
+                    userLng = location.longitude
+                    hasLiveGps = true
+                    mapRefreshTick++
+                    runCatching { lm.removeUpdates(this) }
+                }
+            }
+            val provider = when {
+                fine && lm.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
+                lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
+                else -> null
+            }
+            if (provider != null) {
+                lm.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
+            }
         }
     }
 
@@ -179,14 +199,15 @@ fun MapScreen(
             }
         } else {
             // Real Interactive OpenStreetMap Dark Map via Leaflet WebView
-            val leafletHtml = remember(userLat, userLng, destLatLng.latitude, destLatLng.longitude, plan.destinationName, mapRefreshTick) {
+            val mapKey = "$userLat,$userLng,${destLatLng.latitude},${destLatLng.longitude},${plan.destinationName},$mapRefreshTick"
+            val leafletHtml = remember(mapKey) {
                 """
                 <!DOCTYPE html>
                 <html>
                 <head>
                   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
-                  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-                  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+                  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"/>
+                  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
                   <style>
                     html, body, #map { margin:0; padding:0; width:100%; height:100%; background:#1A1D24; }
                     .leaflet-control-attribution { display:none; }
@@ -196,13 +217,15 @@ fun MapScreen(
                   <div id="map"></div>
                   <script>
                     var map = L.map('map', { zoomControl: false }).setView([$userLat, $userLng], 14);
-                    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-                      maxZoom: 19
-                    }).addTo(map);
-                    var userMarker = L.circleMarker([$userLat, $userLng], {
+                    var darkTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 });
+                    darkTiles.on('tileerror', function() {
+                      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+                    });
+                    darkTiles.addTo(map);
+                    L.circleMarker([$userLat, $userLng], {
                       radius: 9, color: '#FFFFFF', weight: 3, fillColor: '#E6C875', fillOpacity: 1
                     }).addTo(map).bindPopup('My Location');
-                    var carMarker = L.circleMarker([${destLatLng.latitude}, ${destLatLng.longitude}], {
+                    L.circleMarker([${destLatLng.latitude}, ${destLatLng.longitude}], {
                       radius: 9, color: '#E6C875', weight: 3, fillColor: '#10B981', fillOpacity: 1
                     }).addTo(map).bindPopup('${plan.destinationName.replace("'", "")}');
                     L.polyline([[$userLat, $userLng], [${destLatLng.latitude}, ${destLatLng.longitude}]], {
@@ -216,14 +239,20 @@ fun MapScreen(
             AndroidView(
                 factory = { ctx ->
                     WebView(ctx).apply {
+                        setBackgroundColor(0xFF1A1D24.toInt())
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
+                        settings.userAgentString = "XylorynOwnerApp/7.0 (Android)"
                         webViewClient = WebViewClient()
-                        loadDataWithBaseURL("https://unpkg.com", leafletHtml, "text/html", "UTF-8", null)
+                        tag = mapKey
+                        loadDataWithBaseURL("https://cdn.jsdelivr.net", leafletHtml, "text/html", "UTF-8", null)
                     }
                 },
                 update = { webView ->
-                    webView.loadDataWithBaseURL("https://unpkg.com", leafletHtml, "text/html", "UTF-8", null)
+                    if (webView.tag != mapKey) {
+                        webView.tag = mapKey
+                        webView.loadDataWithBaseURL("https://cdn.jsdelivr.net", leafletHtml, "text/html", "UTF-8", null)
+                    }
                 },
                 modifier = Modifier.fillMaxSize()
             )

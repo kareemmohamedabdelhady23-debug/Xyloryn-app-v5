@@ -6,12 +6,8 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.NFC" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:allowBackup="true"
@@ -39,11 +35,6 @@
         </activity>
 
         <service
-            android:name=".notifications.XylorynMessageService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
-
-        <service
             android:name=".tiles.XylorynLockTileService"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
@@ -66,14 +57,6 @@
         </service>
 
         <receiver
-            android:name=".notifications.XylorynBootReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-            </intent-filter>
-        </receiver>
-
-        <receiver
             android:name=".widget.XylorynWidgetProvider"
             android:exported="true">
             <intent-filter>
@@ -94,14 +77,6 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/xyloryn_photo_widget_info" />
         </receiver>
-        <service
-            android:name=".notifications.XylorynMediaNotificationListener"
-            android:exported="true"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
 
     </application>
 

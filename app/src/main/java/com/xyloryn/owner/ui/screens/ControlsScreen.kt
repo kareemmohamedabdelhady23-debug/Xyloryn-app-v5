@@ -471,22 +471,7 @@ fun ControlsScreen(
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold
                             )
-                            if (!hasMediaPerm) {
-                                LiquidGlassPill(
-                                    onClick = {
-                                        runCatching {
-                                            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                                        }
-                                    }
-                                ) {
-                                    Text(
-                                        text = if (isAr) "ربط اسم الأغنية" else "Link Track Info",
-                                        color = colors.accent,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
+
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
