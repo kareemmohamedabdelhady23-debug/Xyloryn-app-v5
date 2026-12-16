@@ -62,6 +62,16 @@ import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
+import android.view.ViewGroup
+import androidx.compose.ui.viewinterop.AndroidView
+import java.io.File
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker as OsmMarker
+import org.osmdroid.views.overlay.Polyline as OsmPolyline
+import org.osmdroid.views.overlay.TilesOverlay
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
@@ -439,6 +449,65 @@ private fun InAppGoogleMapView(
     accentColor: Color,
     interactive: Boolean
 ) {
+    val context = LocalContext.current
+    val hasMapsApiKey = remember {
+        runCatching {
+            val ai = context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
+            val key = ai.metaData?.getString("com.google.android.geo.API_KEY").orEmpty().trim()
+            key.isNotEmpty() && !key.startsWith("\${")
+        }.getOrDefault(false)
+    }
+
+    if (!hasMapsApiKey) {
+        val osmKey = "${origin.latitude},${origin.longitude},${destination.latitude},${destination.longitude},$destLabel,$interactive"
+        AndroidView(
+            factory = { ctx ->
+                Configuration.getInstance().apply {
+                    userAgentValue = ctx.packageName
+                    osmdroidBasePath = ctx.cacheDir
+                    osmdroidTileCache = File(ctx.cacheDir, "osmdroid")
+                }
+                MapView(ctx).apply {
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    setTileSource(TileSourceFactory.MAPNIK)
+                    setMultiTouchControls(interactive)
+                    overlayManager.tilesOverlay.setColorFilter(TilesOverlay.INVERT_COLORS)
+                    controller.setZoom(11.5)
+                    controller.setCenter(GeoPoint(origin.latitude, origin.longitude))
+                    onResume()
+                }
+            },
+            update = { mapView ->
+                if (mapView.tag != osmKey) {
+                    mapView.tag = osmKey
+                    val originGeo = GeoPoint(origin.latitude, origin.longitude)
+                    val destGeo = GeoPoint(destination.latitude, destination.longitude)
+                    mapView.overlays.clear()
+                    mapView.overlays.add(OsmPolyline(mapView).apply {
+                        setPoints(listOf(originGeo, destGeo))
+                        outlinePaint.color = 0xFFE6C875.toInt()
+                        outlinePaint.strokeWidth = 8f
+                    })
+                    mapView.overlays.add(OsmMarker(mapView).apply {
+                        position = originGeo
+                        title = "XYLORYN Start"
+                    })
+                    mapView.overlays.add(OsmMarker(mapView).apply {
+                        position = destGeo
+                        title = destLabel
+                    })
+                    mapView.controller.setCenter(originGeo)
+                    mapView.invalidate()
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+        return
+    }
+
     val cameraPositionState = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(origin, 9.5f)
     }

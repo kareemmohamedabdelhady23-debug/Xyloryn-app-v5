@@ -8,8 +8,15 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Looper
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import android.view.ViewGroup
+import java.io.File
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker as OsmMarker
+import org.osmdroid.views.overlay.Polyline as OsmPolyline
+import org.osmdroid.views.overlay.TilesOverlay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -198,60 +205,58 @@ fun MapScreen(
                 )
             }
         } else {
-            // Real Interactive OpenStreetMap Dark Map via Leaflet WebView
+            // Native Android OpenStreetMap (osmdroid) — works without Google Maps API Key or WebView
             val mapKey = "$userLat,$userLng,${destLatLng.latitude},${destLatLng.longitude},${plan.destinationName},$mapRefreshTick"
-            val leafletHtml = remember(mapKey) {
-                """
-                <!DOCTYPE html>
-                <html>
-                <head>
-                  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
-                  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"/>
-                  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-                  <style>
-                    html, body, #map { margin:0; padding:0; width:100%; height:100%; background:#1A1D24; }
-                    .leaflet-control-attribution { display:none; }
-                  </style>
-                </head>
-                <body>
-                  <div id="map"></div>
-                  <script>
-                    var map = L.map('map', { zoomControl: false }).setView([$userLat, $userLng], 14);
-                    var darkTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 });
-                    darkTiles.on('tileerror', function() {
-                      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
-                    });
-                    darkTiles.addTo(map);
-                    L.circleMarker([$userLat, $userLng], {
-                      radius: 9, color: '#FFFFFF', weight: 3, fillColor: '#E6C875', fillOpacity: 1
-                    }).addTo(map).bindPopup('My Location');
-                    L.circleMarker([${destLatLng.latitude}, ${destLatLng.longitude}], {
-                      radius: 9, color: '#E6C875', weight: 3, fillColor: '#10B981', fillOpacity: 1
-                    }).addTo(map).bindPopup('${plan.destinationName.replace("'", "")}');
-                    L.polyline([[$userLat, $userLng], [${destLatLng.latitude}, ${destLatLng.longitude}]], {
-                      color: '#E6C875', weight: 4, opacity: 0.85
-                    }).addTo(map);
-                  </script>
-                </body>
-                </html>
-                """.trimIndent()
-            }
             AndroidView(
                 factory = { ctx ->
-                    WebView(ctx).apply {
-                        setBackgroundColor(0xFF1A1D24.toInt())
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.userAgentString = "XylorynOwnerApp/7.0 (Android)"
-                        webViewClient = WebViewClient()
-                        tag = mapKey
-                        loadDataWithBaseURL("https://cdn.jsdelivr.net", leafletHtml, "text/html", "UTF-8", null)
+                    Configuration.getInstance().apply {
+                        userAgentValue = ctx.packageName
+                        osmdroidBasePath = ctx.cacheDir
+                        osmdroidTileCache = File(ctx.cacheDir, "osmdroid")
+                    }
+                    MapView(ctx).apply {
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                        setTileSource(TileSourceFactory.MAPNIK)
+                        setMultiTouchControls(true)
+                        overlayManager.tilesOverlay.setColorFilter(TilesOverlay.INVERT_COLORS)
+                        controller.setZoom(14.5)
+                        controller.setCenter(GeoPoint(userLat, userLng))
+                        onResume()
                     }
                 },
-                update = { webView ->
-                    if (webView.tag != mapKey) {
-                        webView.tag = mapKey
-                        webView.loadDataWithBaseURL("https://cdn.jsdelivr.net", leafletHtml, "text/html", "UTF-8", null)
+                update = { mapView ->
+                    if (mapView.tag != mapKey) {
+                        mapView.tag = mapKey
+                        val originGeo = GeoPoint(userLat, userLng)
+                        val destGeo = GeoPoint(destLatLng.latitude, destLatLng.longitude)
+                        mapView.overlays.clear()
+
+                        val routeLine = OsmPolyline(mapView).apply {
+                            setPoints(listOf(originGeo, destGeo))
+                            outlinePaint.color = 0xFFE6C875.toInt()
+                            outlinePaint.strokeWidth = 9f
+                        }
+                        mapView.overlays.add(routeLine)
+
+                        val userPin = OsmMarker(mapView).apply {
+                            position = originGeo
+                            title = if (isAr) "موقعي الحالي" else "My Live Location"
+                            setAnchor(OsmMarker.ANCHOR_CENTER, OsmMarker.ANCHOR_BOTTOM)
+                        }
+                        mapView.overlays.add(userPin)
+
+                        val destPin = OsmMarker(mapView).apply {
+                            position = destGeo
+                            title = plan.destinationName
+                            setAnchor(OsmMarker.ANCHOR_CENTER, OsmMarker.ANCHOR_BOTTOM)
+                        }
+                        mapView.overlays.add(destPin)
+
+                        mapView.controller.animateTo(originGeo)
+                        mapView.invalidate()
                     }
                 },
                 modifier = Modifier.fillMaxSize()
