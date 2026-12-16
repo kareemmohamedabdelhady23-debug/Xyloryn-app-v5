@@ -134,7 +134,9 @@ class VehicleControlsCoordinator(
     }
 
     fun toggleTrunk() {
-        uiState.update { it.copy(vehicleStatus = it.vehicleStatus.copy(trunkOpen = !it.vehicleStatus.trunkOpen)) }
+        val nextOpen = !uiState.value.vehicleStatus.trunkOpen
+        uiState.update { it.copy(vehicleStatus = it.vehicleStatus.copy(trunkOpen = nextOpen)) }
+        sendRemote("TRUNK", nextOpen, null, null, null, null)
     }
 
     fun refreshDemoTelemetry() {
