@@ -247,9 +247,7 @@ fun MapScreen(
         focusManager.clearFocus()
         onSavePlan(
             plan.copy(
-                destinationName = place.shortName,
-                destinationLat = place.lat,
-                destinationLng = place.lon
+                destinationName = place.shortName
             )
         )
         scope.launch {

@@ -97,6 +97,17 @@ import com.xyloryn.owner.notifications.XylorynSoundPlayer
 import com.xyloryn.owner.ui.theme.LiquidGlassCard
 import com.xyloryn.owner.ui.theme.LocalXylorynColors
 import kotlinx.coroutines.delay
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Flare
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 private enum class ControlSubTab(val titleEn: String, val titleAr: String) {
     CONTROLS("Controls", "التحكم"),
@@ -742,39 +753,20 @@ fun ControlsScreen(
             }
 
             ControlSubTab.LIGHTS -> {
-                LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(
-                            text = if (isAr) "إضاءة السوبر كار" else "Supercar Lighting Studio",
-                            color = gold,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        LightToggleRow(
-                            title = if (isAr) "المصابيح الأمامية" else "Headlights",
-                            checked = status.headlightsOn,
-                            onToggle = { onSetHeadlights(!status.headlightsOn) }
-                        )
-                        HorizontalDivider(color = colors.glassBorder)
-                        LightToggleRow(
-                            title = if (isAr) "الإضاءة النهارية (DRL)" else "Daytime Running Lights",
-                            checked = status.drlOn,
-                            onToggle = { onSetDrl(!status.drlOn) }
-                        )
-                        HorizontalDivider(color = colors.glassBorder)
-                        LightToggleRow(
-                            title = if (isAr) "المصابيح الخلفية" else "Taillights",
-                            checked = status.taillightsOn,
-                            onToggle = { onSetTaillights(!status.taillightsOn) }
-                        )
-                        HorizontalDivider(color = colors.glassBorder)
-                        LightToggleRow(
-                            title = if (isAr) "الإضاءة المحيطية (Ambient)" else "Ambient Cabin Glow",
-                            checked = status.ambientOn,
-                            onToggle = { onSetAmbient(!status.ambientOn) }
-                        )
-                    }
-                }
+                LightsStudioSection(
+                    status = status,
+                    isAr = isAr,
+                    bg = bg,
+                    gold = gold,
+                    goldBright = goldBright,
+                    mutedText = mutedText,
+                    ambientRgbHex = ambientRgbHex,
+                    onSetHeadlights = onSetHeadlights,
+                    onSetDrl = onSetDrl,
+                    onSetTaillights = onSetTaillights,
+                    onSetAmbient = onSetAmbient,
+                    onSetAmbientRgb = onSetAmbientRgb
+                )
             }
         }
     }
@@ -1029,4 +1021,889 @@ private fun LightToggleRow(
             )
         )
     }
+}
+
+private enum class LightingMood(
+    val labelEn: String,
+    val labelAr: String
+) {
+    SHOWROOM("Showroom", "صالة عرض"),
+    TRACK("Track", "حلبة"),
+    LOUNGE("Lounge", "لاونج"),
+    STEALTH("Stealth", "تخفي")
+}
+
+private data class AmbientSwatch(
+    val hex: String,
+    val color: Color,
+    val nameEn: String,
+    val nameAr: String
+)
+
+private fun parseSafeHexColor(hex: String, fallback: Color = Color(0xFFE6C875)): Color {
+    return runCatching {
+        Color(android.graphics.Color.parseColor(if (hex.startsWith("#")) hex else "#$hex"))
+    }.getOrDefault(fallback)
+}
+
+private fun colorToHexRgb(r: Int, g: Int, b: Int): String {
+    return String.format("#%02X%02X%02X", r.coerceIn(0, 255), g.coerceIn(0, 255), b.coerceIn(0, 255))
+}
+
+@Composable
+private fun LightsStudioSection(
+    status: VehicleStatusData,
+    isAr: Boolean,
+    bg: Color,
+    gold: Color,
+    goldBright: Color,
+    mutedText: Color,
+    ambientRgbHex: String,
+    onSetHeadlights: (Boolean) -> Unit,
+    onSetDrl: (Boolean) -> Unit,
+    onSetTaillights: (Boolean) -> Unit,
+    onSetAmbient: (Boolean) -> Unit,
+    onSetAmbientRgb: (String) -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+
+    val swatches = remember {
+        listOf(
+            AmbientSwatch("#E6C875", Color(0xFFE6C875), "Warm Gold", "ذهبي دافئ"),
+            AmbientSwatch("#E53935", Color(0xFFE53935), "Blood Red", "أحمر قاني"),
+            AmbientSwatch("#1E6BFF", Color(0xFF1E6BFF), "Sapphire Blue", "أزرق ياقوتي"),
+            AmbientSwatch("#F8FAFC", Color(0xFFF8FAFC), "Arctic White", "أبيض ثلجي"),
+            AmbientSwatch("#10B981", Color(0xFF10B981), "Emerald Green", "أخضر زمردي"),
+            AmbientSwatch("#8B5CF6", Color(0xFF8B5CF6), "Violet", "بنفسجي")
+        )
+    }
+
+    var selectedMood by remember { mutableStateOf<LightingMood?>(LightingMood.SHOWROOM) }
+    var welcomeSequenceEnabled by remember { mutableStateOf(true) }
+    var followMeHomeSec by remember { mutableIntStateOf(30) } // 0 = Off, 15, 30, 60
+    var ambientBrightness by remember { mutableFloatStateOf(0.90f) }
+    var showCustomColorDialog by remember { mutableStateOf(false) }
+
+    val activeAmbientColor = remember(ambientRgbHex) { parseSafeHexColor(ambientRgbHex, gold) }
+    val welcomePulse = remember { Animatable(0f) }
+
+    val isCustomHex = remember(ambientRgbHex) {
+        swatches.none { it.hex.equals(ambientRgbHex, ignoreCase = true) }
+    }
+
+    fun triggerWelcomeTest() {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        scope.launch {
+            welcomePulse.snapTo(0f)
+            welcomePulse.animateTo(1f, animationSpec = tween(durationMillis = 360))
+            welcomePulse.animateTo(0.25f, animationSpec = tween(durationMillis = 220))
+            welcomePulse.animateTo(1f, animationSpec = tween(durationMillis = 340))
+            welcomePulse.animateTo(0f, animationSpec = tween(durationMillis = 520))
+        }
+    }
+
+    fun applyMood(mood: LightingMood) {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        selectedMood = mood
+        when (mood) {
+            LightingMood.SHOWROOM -> {
+                onSetHeadlights(true)
+                onSetDrl(true)
+                onSetTaillights(true)
+                onSetAmbient(true)
+                onSetAmbientRgb("#E6C875")
+                ambientBrightness = 1.0f
+                welcomeSequenceEnabled = true
+            }
+            LightingMood.TRACK -> {
+                onSetHeadlights(true)
+                onSetDrl(true)
+                onSetTaillights(true)
+                onSetAmbient(true)
+                onSetAmbientRgb("#E53935")
+                ambientBrightness = 0.90f
+                welcomeSequenceEnabled = true
+            }
+            LightingMood.LOUNGE -> {
+                onSetHeadlights(false)
+                onSetDrl(true)
+                onSetTaillights(true)
+                onSetAmbient(true)
+                onSetAmbientRgb("#E6C875")
+                ambientBrightness = 0.40f
+            }
+            LightingMood.STEALTH -> {
+                onSetHeadlights(false)
+                onSetDrl(false)
+                onSetTaillights(false)
+                onSetAmbient(false)
+                welcomeSequenceEnabled = false
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // 1. Hero Supercar Preview with Live Ambient Floor Underglow & Callouts
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(206.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(bg)
+        ) {
+            // Dynamic floor underglow + top subtle aura responding to selected ambient color & brightness
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val baseIntensity = if (status.ambientOn) ambientBrightness.coerceIn(0f, 1f) else 0f
+                val pulseBoost = welcomePulse.value * 0.45f
+                val effectiveAlpha = (baseIntensity * 0.62f + pulseBoost).coerceIn(0f, 0.92f)
+                val glowColor = if (welcomePulse.value > 0.05f && !status.ambientOn) gold else activeAmbientColor
+
+                if (effectiveAlpha > 0.01f) {
+                    // Wide atmospheric tint behind car
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                glowColor.copy(alpha = (effectiveAlpha * 0.34f).coerceIn(0f, 0.45f)),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * 0.46f, size.height * 0.56f),
+                            radius = size.width * 0.52f
+                        ),
+                        center = Offset(size.width * 0.46f, size.height * 0.56f),
+                        radius = size.width * 0.52f
+                    )
+                }
+
+                // Subtle bottom reflection glow under tires & splitter
+                if (effectiveAlpha > 0.01f) {
+                    drawOval(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                glowColor.copy(alpha = effectiveAlpha),
+                                glowColor.copy(alpha = effectiveAlpha * 0.38f),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * 0.45f, size.height * 0.78f),
+                            radius = size.width * 0.44f
+                        ),
+                        topLeft = Offset(size.width * 0.02f, size.height * 0.63f),
+                        size = androidx.compose.ui.geometry.Size(size.width * 0.88f, size.height * 0.32f)
+                    )
+                }
+            }
+
+            Image(
+                painter = painterResource(id = R.drawable.car_angle_45_1),
+                contentDescription = "XYLORYN Lighting Studio Preview",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 4.dp)
+            )
+
+            // Seamless obsidian edge blending into #141619
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                bg.copy(alpha = 0.65f),
+                                Color.Transparent,
+                                Color.Transparent,
+                                bg.copy(alpha = 0.78f)
+                            )
+                        )
+                    )
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                bg.copy(alpha = 0.85f),
+                                Color.Transparent,
+                                Color.Transparent,
+                                bg.copy(alpha = 0.85f)
+                            )
+                        )
+                    )
+            )
+
+            // Second crisp under-chassis neon strip drawn right over the floor reflection
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val baseIntensity = if (status.ambientOn) ambientBrightness.coerceIn(0f, 1f) else 0f
+                val pulseBoost = welcomePulse.value * 0.65f
+                val floorAlpha = (baseIntensity * 0.58f + pulseBoost).coerceIn(0f, 0.90f)
+                val glowColor = if (welcomePulse.value > 0.05f && !status.ambientOn) gold else activeAmbientColor
+
+                if (floorAlpha > 0.01f) {
+                    drawOval(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                glowColor.copy(alpha = floorAlpha),
+                                glowColor.copy(alpha = floorAlpha * 0.32f),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * 0.44f, size.height * 0.79f),
+                            radius = size.width * 0.36f
+                        ),
+                        topLeft = Offset(size.width * 0.08f, size.height * 0.69f),
+                        size = androidx.compose.ui.geometry.Size(size.width * 0.72f, size.height * 0.19f)
+                    )
+                }
+
+                // Subtle headlight pulse flash on Welcome Test
+                if (welcomePulse.value > 0.04f) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = welcomePulse.value * 0.65f),
+                                goldBright.copy(alpha = welcomePulse.value * 0.30f),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * 0.43f, size.height * 0.49f),
+                            radius = size.width * 0.14f
+                        ),
+                        center = Offset(size.width * 0.43f, size.height * 0.49f),
+                        radius = size.width * 0.14f
+                    )
+                }
+
+                // Thin gold leader line to headlight callout
+                val lineColor = if (status.headlightsOn || welcomePulse.value > 0.1f) gold.copy(alpha = 0.85f) else Color(0x44FFFFFF)
+                drawLine(
+                    color = lineColor,
+                    start = Offset(size.width * 0.32f, size.height * 0.14f),
+                    end = Offset(size.width * 0.37f, size.height * 0.14f),
+                    strokeWidth = 1.2.dp.toPx()
+                )
+                drawLine(
+                    color = lineColor,
+                    start = Offset(size.width * 0.37f, size.height * 0.14f),
+                    end = Offset(size.width * 0.42f, size.height * 0.46f),
+                    strokeWidth = 1.2.dp.toPx()
+                )
+                drawCircle(
+                    color = lineColor,
+                    radius = 2.6.dp.toPx(),
+                    center = Offset(size.width * 0.42f, size.height * 0.46f)
+                )
+
+                // Thin gold leader line to welcome / DRL callout
+                val drlLineColor = if (status.drlOn || welcomeSequenceEnabled) gold.copy(alpha = 0.8f) else Color(0x44FFFFFF)
+                drawLine(
+                    color = drlLineColor,
+                    start = Offset(size.width * 0.42f, size.height * 0.51f),
+                    end = Offset(size.width * 0.57f, size.height * 0.84f),
+                    strokeWidth = 1.2.dp.toPx()
+                )
+                drawLine(
+                    color = drlLineColor,
+                    start = Offset(size.width * 0.57f, size.height * 0.84f),
+                    end = Offset(size.width * 0.67f, size.height * 0.84f),
+                    strokeWidth = 1.2.dp.toPx()
+                )
+            }
+
+            // Callout Pill 1 (Top-Left): LED HEADLIGHTS ON/OFF
+            LightCalloutPill(
+                text = if (isAr) {
+                    if (status.headlightsOn) "المصابيح الأمامية: تعمل" else "المصابيح الأمامية: مطفأة"
+                } else {
+                    if (status.headlightsOn) "LED HEADLIGHTS ON" else "LED HEADLIGHTS OFF"
+                },
+                dotColor = if (status.headlightsOn) gold else mutedText,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 6.dp, top = 12.dp)
+            )
+
+            // Callout Pill 2 (Bottom-Right): WELCOME READY / DRL ACTIVE
+            LightCalloutPill(
+                text = if (isAr) {
+                    when {
+                        welcomeSequenceEnabled -> "الترحيب جاهز"
+                        status.drlOn -> "الإضاءة النهارية تعمل"
+                        else -> "وضع الاستعداد"
+                    }
+                } else {
+                    when {
+                        welcomeSequenceEnabled -> "WELCOME READY"
+                        status.drlOn -> "DRL ACTIVE"
+                        else -> "STANDBY"
+                    }
+                },
+                dotColor = if (welcomeSequenceEnabled || status.drlOn) gold else mutedText,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 6.dp, bottom = 18.dp)
+            )
+        }
+
+        // 2. Four Lighting Moods / Scenes Row: Showroom | Track | Lounge | Stealth
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            LightingMood.entries.forEach { mood ->
+                val isSelected = selectedMood == mood
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            if (isSelected) Color(0xFF282419) else Color(0xFF1B1E24)
+                        )
+                        .border(
+                            width = if (isSelected) 1.4.dp else 1.dp,
+                            color = if (isSelected) gold else Color(0x28FFFFFF),
+                            shape = RoundedCornerShape(50)
+                        )
+                        .clickable { applyMood(mood) }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (isAr) mood.labelAr else mood.labelEn,
+                        color = if (isSelected) goldBright else Color(0xFFD0D5E0),
+                        fontSize = 11.5.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        // 3. EXTERIOR LIGHTING Card
+        LiquidGlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            highlightAccent = status.headlightsOn || status.drlOn || status.taillightsOn,
+            contentPadding = 16.dp
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Rounded.Lightbulb, null, tint = gold, modifier = Modifier.size(17.dp))
+                    Text(
+                        text = if (isAr) "الإضاءة الخارجية" else "EXTERIOR LIGHTING",
+                        color = gold,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.2.sp
+                    )
+                }
+
+                ExteriorLightRow(
+                    icon = Icons.Rounded.Flare,
+                    title = if (isAr) "المصابيح الأمامية" else "Headlights",
+                    checked = status.headlightsOn,
+                    gold = gold,
+                    mutedText = mutedText,
+                    isAr = isAr,
+                    onToggle = {
+                        selectedMood = null
+                        onSetHeadlights(!status.headlightsOn)
+                    }
+                )
+                HorizontalDivider(color = Color(0x1EFFFFFF))
+
+                ExteriorLightRow(
+                    icon = Icons.Rounded.WbSunny,
+                    title = if (isAr) "الإضاءة النهارية" else "Daytime Running Lights",
+                    checked = status.drlOn,
+                    gold = gold,
+                    mutedText = mutedText,
+                    isAr = isAr,
+                    onToggle = {
+                        selectedMood = null
+                        onSetDrl(!status.drlOn)
+                    }
+                )
+                HorizontalDivider(color = Color(0x1EFFFFFF))
+
+                ExteriorLightRow(
+                    icon = Icons.Rounded.Lightbulb,
+                    title = if (isAr) "المصابيح الخلفية" else "Taillights",
+                    checked = status.taillightsOn,
+                    gold = gold,
+                    mutedText = mutedText,
+                    isAr = isAr,
+                    onToggle = {
+                        selectedMood = null
+                        onSetTaillights(!status.taillightsOn)
+                    }
+                )
+                HorizontalDivider(color = Color(0x1EFFFFFF))
+
+                // Welcome Sequence + Test button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.AutoAwesome, null, tint = gold, modifier = Modifier.size(18.dp))
+                        Text(
+                            text = if (isAr) "تسلسل الترحيب" else "Welcome Sequence",
+                            color = Color.White,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(gold.copy(alpha = 0.14f))
+                                .border(1.dp, gold.copy(alpha = 0.72f), RoundedCornerShape(6.dp))
+                                .clickable { triggerWelcomeTest() }
+                                .padding(horizontal = 9.dp, vertical = 3.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (isAr) "تجربة" else "Test",
+                                color = goldBright,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = if (welcomeSequenceEnabled) (if (isAr) "تشغيل" else "ON") else (if (isAr) "إيقاف" else "OFF"),
+                            color = if (welcomeSequenceEnabled) gold else mutedText,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Switch(
+                            checked = welcomeSequenceEnabled,
+                            onCheckedChange = {
+                                selectedMood = null
+                                welcomeSequenceEnabled = it
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color(0xFFFFFFFF),
+                                checkedTrackColor = gold,
+                                uncheckedThumbColor = Color(0xFF9EA5B5),
+                                uncheckedTrackColor = Color(0xFF2B2F38)
+                            )
+                        )
+                    }
+                }
+                HorizontalDivider(color = Color(0x1EFFFFFF))
+
+                // Follow Me Home timer row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(Icons.Rounded.Schedule, null, tint = gold, modifier = Modifier.size(18.dp))
+                        Text(
+                            text = if (isAr) "مرافقة للمنزل" else "Follow Me Home",
+                            color = Color.White,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf(0, 15, 30, 60).forEach { sec ->
+                            val sel = followMeHomeSec == sec
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (sel) gold else Color(0xFF22262E))
+                                    .border(
+                                        1.dp,
+                                        if (sel) goldBright else Color(0x28FFFFFF),
+                                        RoundedCornerShape(50)
+                                    )
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        followMeHomeSec = sec
+                                    }
+                                    .padding(horizontal = 9.dp, vertical = 4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (sec == 0) (if (isAr) "إيقاف" else "Off") else "${sec}s",
+                                    color = if (sel) Color(0xFF141619) else Color(0xFFD0D5E0),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. AMBIENT CABIN GLOW Card
+        LiquidGlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            highlightAccent = status.ambientOn,
+            contentPadding = 16.dp
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Rounded.WbSunny, null, tint = gold, modifier = Modifier.size(17.dp))
+                        Text(
+                            text = if (isAr) "الإضاءة المحيطية للمقصورة" else "AMBIENT CABIN GLOW",
+                            color = gold,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.1.sp
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = if (status.ambientOn) (if (isAr) "تشغيل" else "ON") else (if (isAr) "إيقاف" else "OFF"),
+                            color = if (status.ambientOn) gold else mutedText,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Switch(
+                            checked = status.ambientOn,
+                            onCheckedChange = {
+                                selectedMood = null
+                                onSetAmbient(it)
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color(0xFFFFFFFF),
+                                checkedTrackColor = gold,
+                                uncheckedThumbColor = Color(0xFF9EA5B5),
+                                uncheckedTrackColor = Color(0xFF2B2F38)
+                            )
+                        )
+                    }
+                }
+
+                // 6 Glowing Circular Color Swatches + Custom (+) Picker Button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    swatches.forEach { swatch ->
+                        val isSelected = ambientRgbHex.equals(swatch.hex, ignoreCase = true)
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .shadow(
+                                    elevation = if (isSelected) 12.dp else 4.dp,
+                                    shape = CircleShape,
+                                    ambientColor = swatch.color,
+                                    spotColor = swatch.color
+                                )
+                                .clip(CircleShape)
+                                .background(swatch.color.copy(alpha = if (status.ambientOn) 1f else 0.45f))
+                                .border(
+                                    width = if (isSelected) 2.2.dp else 1.2.dp,
+                                    color = if (isSelected) Color.White else swatch.color.copy(alpha = 0.65f),
+                                    shape = CircleShape
+                                )
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    selectedMood = null
+                                    if (!status.ambientOn) onSetAmbient(true)
+                                    onSetAmbientRgb(swatch.hex)
+                                }
+                        )
+                    }
+
+                    // Custom RGB Color Picker (+) Button
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(if (isCustomHex) activeAmbientColor.copy(alpha = 0.35f) else Color(0xFF20242C))
+                            .border(
+                                width = if (isCustomHex) 2.dp else 1.2.dp,
+                                color = if (isCustomHex) activeAmbientColor else Color(0x45FFFFFF),
+                                shape = CircleShape
+                            )
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                showCustomColorDialog = true
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = if (isAr) "لون مخصص" else "Custom Color",
+                            tint = if (isCustomHex) Color.White else Color(0xFFD5DAE6),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                // Brightness Slider (0% - 100%)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = if (isAr) "السطوع" else "Brightness",
+                        color = Color(0xFFD0D5E0),
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Slider(
+                        value = ambientBrightness,
+                        onValueChange = { ambientBrightness = it },
+                        valueRange = 0f..1f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = goldBright,
+                            activeTrackColor = gold,
+                            inactiveTrackColor = Color(0xFF343842)
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(26.dp)
+                    )
+                    Text(
+                        text = "${(ambientBrightness * 100).toInt()}%",
+                        color = goldBright,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+
+    if (showCustomColorDialog) {
+        CustomAmbientRgbDialog(
+            initialHex = ambientRgbHex,
+            isAr = isAr,
+            gold = gold,
+            onDismiss = { showCustomColorDialog = false },
+            onApply = { newHex ->
+                selectedMood = null
+                if (!status.ambientOn) onSetAmbient(true)
+                onSetAmbientRgb(newHex)
+                showCustomColorDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun LightCalloutPill(
+    text: String,
+    dotColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xD81B1E24))
+            .border(1.dp, Color(0x40E6C875), RoundedCornerShape(50))
+            .padding(horizontal = 9.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(dotColor)
+        )
+        Text(
+            text = text,
+            color = Color(0xFFE8ECF4),
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.6.sp
+        )
+    }
+}
+
+@Composable
+private fun ExteriorLightRow(
+    icon: ImageVector,
+    title: String,
+    checked: Boolean,
+    gold: Color,
+    mutedText: Color,
+    isAr: Boolean,
+    onToggle: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            Icon(icon, null, tint = if (checked) gold else mutedText, modifier = Modifier.size(18.dp))
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = if (checked) (if (isAr) "تشغيل" else "ON") else (if (isAr) "إيقاف" else "OFF"),
+                color = if (checked) gold else mutedText,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Switch(
+                checked = checked,
+                onCheckedChange = { onToggle() },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color(0xFFFFFFFF),
+                    checkedTrackColor = gold,
+                    uncheckedThumbColor = Color(0xFF9EA5B5),
+                    uncheckedTrackColor = Color(0xFF2B2F38)
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun CustomAmbientRgbDialog(
+    initialHex: String,
+    isAr: Boolean,
+    gold: Color,
+    onDismiss: () -> Unit,
+    onApply: (String) -> Unit
+) {
+    val startColor = remember(initialHex) {
+        runCatching { android.graphics.Color.parseColor(if (initialHex.startsWith("#")) initialHex else "#$initialHex") }
+            .getOrDefault(android.graphics.Color.parseColor("#E6C875"))
+    }
+    var red by remember { mutableFloatStateOf(android.graphics.Color.red(startColor).toFloat()) }
+    var green by remember { mutableFloatStateOf(android.graphics.Color.green(startColor).toFloat()) }
+    var blue by remember { mutableFloatStateOf(android.graphics.Color.blue(startColor).toFloat()) }
+
+    val previewHex = colorToHexRgb(red.toInt(), green.toInt(), blue.toInt())
+    val previewColor = Color(red.toInt(), green.toInt(), blue.toInt())
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF1A1D22),
+        titleContentColor = gold,
+        title = {
+            Text(
+                text = if (isAr) "لون محيطي مخصص (RGB)" else "Custom Ambient Color (RGB)",
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .shadow(10.dp, CircleShape, ambientColor = previewColor, spotColor = previewColor)
+                            .clip(CircleShape)
+                            .background(previewColor)
+                            .border(1.5.dp, Color.White, CircleShape)
+                    )
+                    Text(
+                        text = previewHex,
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
+                    )
+                }
+
+                Text("R: ${red.toInt()}", color = Color(0xFFFF6B6B), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Slider(
+                    value = red,
+                    onValueChange = { red = it },
+                    valueRange = 0f..255f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = Color(0xFFFF6B6B),
+                        activeTrackColor = Color(0xFFE53935),
+                        inactiveTrackColor = Color(0xFF2D313A)
+                    )
+                )
+
+                Text("G: ${green.toInt()}", color = Color(0xFF34D399), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Slider(
+                    value = green,
+                    onValueChange = { green = it },
+                    valueRange = 0f..255f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = Color(0xFF34D399),
+                        activeTrackColor = Color(0xFF10B981),
+                        inactiveTrackColor = Color(0xFF2D313A)
+                    )
+                )
+
+                Text("B: ${blue.toInt()}", color = Color(0xFF60A5FA), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Slider(
+                    value = blue,
+                    onValueChange = { blue = it },
+                    valueRange = 0f..255f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = Color(0xFF60A5FA),
+                        activeTrackColor = Color(0xFF2563EB),
+                        inactiveTrackColor = Color(0xFF2D313A)
+                    )
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(if (isAr) "إلغاء" else "Cancel", color = Color(0xFF9EA5B5))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onApply(previewHex) }) {
+                Text(if (isAr) "تطبيق" else "Apply", color = gold, fontWeight = FontWeight.Bold)
+            }
+        }
+    )
 }
