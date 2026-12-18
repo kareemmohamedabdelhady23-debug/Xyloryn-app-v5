@@ -2,21 +2,21 @@ package com.xyloryn.owner.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Core Gray & Light Gold Brand Tokens
-val SoftWhiteBg = Color(0xFF1A1D24)
-val PureWhiteSurface = Color(0xFF232730)
-val LightGlassSurface = Color(0xCC222630)
-val LightGlassBorder = Color(0x3DE6C875)
+// Core Obsidian-Charcoal & Warm Metallic Gold Brand Tokens (matched to studio car renders #141619)
+val SoftWhiteBg = Color(0xFF141619)
+val PureWhiteSurface = Color(0xFF1C1F25)
+val LightGlassSurface = Color(0xCC1B1E24)
+val LightGlassBorder = Color(0x40E6C875)
 val LightSubtleBorder = Color(0x26E6C875)
 val LightTextPrimary = Color(0xFFF5F6FA)
-val LightTextSecondary = Color(0xFFA7AEBE)
+val LightTextSecondary = Color(0xFF9EA5B5)
 
-val ObsidianDarkBg = Color(0xFF1A1D24)
-val ObsidianCardBg = Color(0xFF232730)
-val DarkGlassSurface = Color(0xCC222630)
-val DarkGlassBorder = Color(0x3DE6C875)
+val ObsidianDarkBg = Color(0xFF141619)
+val ObsidianCardBg = Color(0xFF1C1F25)
+val DarkGlassSurface = Color(0xCC1B1E24)
+val DarkGlassBorder = Color(0x40E6C875)
 val DarkTextPrimary = Color(0xFFF5F6FA)
-val DarkTextSecondary = Color(0xFFA7AEBE)
+val DarkTextSecondary = Color(0xFF9EA5B5)
 
 // Light Gold Accents
 val LightGoldPrimary = Color(0xFFE6C875)

@@ -27,29 +27,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,9 +54,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -68,9 +64,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,8 +75,6 @@ import com.xyloryn.owner.i18n.LocalStrings
 import com.xyloryn.owner.i18n.formatLocalizedNumber
 import com.xyloryn.owner.model.AppLanguage
 import com.xyloryn.owner.model.VehicleStatusData
-import com.xyloryn.owner.ui.components.XylorynCompanyLogo
-import com.xyloryn.owner.ui.theme.LiquidGlassCard
 import com.xyloryn.owner.ui.theme.LiquidGlassPill
 import com.xyloryn.owner.ui.theme.LocalXylorynColors
 import kotlinx.coroutines.delay
@@ -106,10 +100,13 @@ fun HomeScreen(
     val s = LocalStrings.current
     val colors = LocalXylorynColors.current
     val haptic = LocalHapticFeedback.current
-    val uriHandler = LocalUriHandler.current
     val isAr = language == AppLanguage.AR
 
-    var homeSubTab by remember { mutableIntStateOf(0) } // 0 = My Vehicle, 1 = Controls, 2 = Help Center
+    val bg = Color(0xFF141619)
+    val gold = Color(0xFFE6C875)
+    val goldBright = Color(0xFFF6DFA0)
+    val mutedText = Color(0xFF9EA5B5)
+
     var flashPulse by remember { mutableStateOf(false) }
     LaunchedEffect(flashPulse) {
         if (flashPulse) {
@@ -117,102 +114,159 @@ fun HomeScreen(
             flashPulse = false
         }
     }
-    val statusTextColor by animateColorAsState(
-        targetValue = if (flashPulse) colors.accent else colors.textPrimary,
-        label = "pulseColor"
+
+    var holdProgress by remember { mutableFloatStateOf(0f) }
+    var isHoldingEngine by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isHoldingEngine) {
+        if (isHoldingEngine) {
+            holdProgress = 0f
+            while (isHoldingEngine && holdProgress < 1f) {
+                delay(35)
+                holdProgress = (holdProgress + 0.055f).coerceAtMost(1f)
+                if ((holdProgress * 100).toInt() % 25 == 0) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+            }
+            if (holdProgress >= 1f) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                flashPulse = true
+                onToggleEngine()
+                isHoldingEngine = false
+                holdProgress = 0f
+            }
+        } else {
+            holdProgress = 0f
+        }
+    }
+
+    val statusColor by animateColorAsState(
+        targetValue = if (flashPulse) goldBright else gold,
+        label = "homePulseColor"
     )
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(bg)
             .statusBarsPadding()
             .padding(bottom = contentPadding.calculateBottomPadding())
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Brand & Telemetry Header (Clean MyVehicle style)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
+        // 1. Top Header Bar (Profile | XYLORYN V7 | Bell)
+        Column(modifier = Modifier.fillMaxWidth()) {
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                XylorynCompanyLogo(
-                    modifier = Modifier.size(38.dp),
-                    contentDescription = s.brandName
+                Icon(
+                    imageVector = Icons.Rounded.AccountCircle,
+                    contentDescription = ownerName,
+                    tint = Color(0xFFB5BAC6),
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .clickable { onOpenVehicleHealth() }
                 )
-                Spacer(modifier = Modifier.width(10.dp))
-                Column {
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(
-                        text = s.brandName,
-                        color = colors.textPrimary,
-                        fontSize = 15.sp,
+                        text = "XYLORYN",
+                        color = Color.White,
+                        fontSize = 19.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 2.sp
+                        letterSpacing = 2.5.sp
                     )
-                    Text(
-                        text = s.vehicleModel,
-                        color = colors.textSecondary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(gold)
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
                     ) {
                         Text(
-                            text = "⛽ ${formatLocalizedNumber(status.fuelPercent, language)}%",
-                            color = colors.textPrimary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text("|", color = colors.textSecondary, fontSize = 11.sp)
-                        Text(
-                            text = "${formatLocalizedNumber(status.rangeKm, language)} ${s.rangeUnitKm}",
-                            color = colors.textPrimary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
+                            text = "V7",
+                            color = Color(0xFF141619),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.5.sp
                         )
                     }
                 }
-            }
 
-            // Owner Initials Avatar
-            val initials = ownerName.trim().split(" ")
-                .filter { it.isNotEmpty() }
-                .take(2)
-                .joinToString("") { it.take(1).uppercase() }
-                .ifEmpty { "XY" }
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(colors.glassElevated)
-                    .border(1.dp, colors.glassBorder, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = initials,
-                    color = colors.textPrimary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
+                Icon(
+                    imageVector = Icons.Rounded.Notifications,
+                    contentDescription = "Alerts",
+                    tint = Color(0xFFB5BAC6),
+                    modifier = Modifier
+                        .size(25.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            if (!status.doorsLocked || status.headlightsOn) {
+                                onSecureNow()
+                            } else {
+                                onOpenAi()
+                            }
+                        }
                 )
             }
+            // Subtle warm gold glowing hairline divider
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color.Transparent,
+                                gold.copy(alpha = 0.45f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
         }
 
-        // Seamless XYLORYN Car Image Blended Directly Into App Background (No video/gallery/box)
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // 2. Welcome & Hero Title
+        Text(
+            text = if (isAr) "أهلاً بعودتك، السائق" else "WELCOME BACK, DRIVER",
+            color = mutedText,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 2.sp
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "XYLORYN V7",
+            color = Color.White,
+            fontSize = 28.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 3.sp
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = if (isAr) "إصدار الكربون • سوبركار" else "SUPER EDITION SP • CARBON",
+            color = mutedText.copy(alpha = 0.85f),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 1.6.sp
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // 3. Seamless Studio Car Hero (blends cleanly into #141619)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(175.dp),
+                .height(205.dp),
             contentAlignment = Alignment.Center
         ) {
             Image(
@@ -221,619 +275,514 @@ fun HomeScreen(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
-            // Radial + Edge Vignette to blend seamlessly into colors.background
+            // Soft top/bottom fade to guarantee zero seam against #141619
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                colors.background,
+                                bg,
                                 Color.Transparent,
                                 Color.Transparent,
-                                colors.background
+                                bg.copy(alpha = 0.85f)
                             )
+                        )
+                    )
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // 4. Dual Gold-Bordered Capsule Telemetry Cards (Fuel/Charge % | Range km)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            HeroStatCapsule(
+                icon = Icons.Rounded.BatteryChargingFull,
+                value = "${formatLocalizedNumber(status.fuelPercent, language)}%",
+                label = if (isAr) "الوقود / الطاقة" else "FUEL ${status.fuelPercent}%",
+                gold = gold,
+                modifier = Modifier.weight(1f)
+            )
+            HeroStatCapsule(
+                icon = Icons.Rounded.Route,
+                value = "${formatLocalizedNumber(status.rangeKm, language)} ${s.rangeUnitKm}",
+                label = if (isAr) "المدى المتبقي" else "RANGE",
+                gold = gold,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // 5. Status Chip with Flanking Lines (• CONNECTED • READY)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(1.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color.Transparent, gold.copy(alpha = 0.35f))
                         )
                     )
             )
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xFF1D2027))
+                    .border(1.dp, gold.copy(alpha = 0.25f), RoundedCornerShape(50))
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(if (status.engineRunning) Color(0xFF10B981) else statusColor)
+                    )
+                    Text(
+                        text = when {
+                            status.engineRunning -> if (isAr) "المحرك يعمل • جاهز" else "ENGINE ON • READY"
+                            !status.doorsLocked -> if (isAr) "متصل • غير مقفل" else "CONNECTED • UNLOCKED"
+                            else -> if (isAr) "متصل • جاهز" else "CONNECTED • READY"
+                        },
+                        color = Color(0xFFD5DAE6),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(1.dp)
                     .background(
                         Brush.horizontalGradient(
-                            colors = listOf(
-                                colors.background,
-                                Color.Transparent,
-                                Color.Transparent,
-                                colors.background
-                            )
+                            listOf(gold.copy(alpha = 0.35f), Color.Transparent)
                         )
                     )
             )
         }
 
-        // Sub-navigation Tabs (My Vehicle | Controls | Help Center)
-        val subTabs = if (isAr) {
-            listOf("سيارتي", "التحكم", "مركز المساعدة")
-        } else {
-            listOf("My Vehicle", "Controls", "Help Center")
-        }
+        Spacer(modifier = Modifier.height(18.dp))
+
+        // 6. Signature Command Cluster: 4 Flanking Buttons + Large Central Hold-To-Start Engine Button
+        val engineOn = status.engineRunning
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            subTabs.forEachIndexed { idx, label ->
-                val selected = homeSubTab == idx
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .clickable { homeSubTab = idx }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = label,
-                        color = if (selected) colors.textPrimary else colors.textSecondary,
-                        fontSize = 13.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .width(if (selected) 52.dp else 0.dp)
-                            .height(2.dp)
-                            .clip(CircleShape)
-                            .background(if (selected) Color.White else Color.Transparent)
-                    )
-                }
-            }
-        }
-
-        if (homeSubTab == 0) {
-            // Circular Command Hub (Lock - Large Center Start - Unlock)
-            val isLocked = status.doorsLocked
-            val engineOn = status.engineRunning
-            var holdProgress by remember { mutableFloatStateOf(0f) }
-            var isHoldingEngine by remember { mutableStateOf(false) }
-
-            LaunchedEffect(isHoldingEngine) {
-                if (isHoldingEngine) {
-                    holdProgress = 0f
-                    while (isHoldingEngine && holdProgress < 1f) {
-                        delay(40)
-                        holdProgress = (holdProgress + 0.06f).coerceAtMost(1f)
-                        if ((holdProgress * 100).toInt() % 25 == 0) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                    }
-                    if (holdProgress >= 1f) {
+            // Left Column (Lock / Map)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                FlankCommandButton(
+                    icon = if (status.doorsLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                    label = if (status.doorsLocked) (if (isAr) "مقفل / فتح" else "LOCK / UNLOCK") else (if (isAr) "مفتوح / قفل" else "UNLOCK / LOCK"),
+                    active = !status.doorsLocked,
+                    gold = gold,
+                    onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         flashPulse = true
-                        onToggleEngine()
-                        isHoldingEngine = false
-                        holdProgress = 0f
+                        onToggleLock()
                     }
-                } else {
-                    holdProgress = 0f
+                )
+                FlankCommandButton(
+                    icon = Icons.Rounded.Map,
+                    label = if (isAr) "الخريطة" else "MAP",
+                    active = false,
+                    gold = gold,
+                    onClick = onOpenMap
+                )
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            // Centerpiece: Large Brushed-Metal Hold-to-Start Engine Button with Glowing White-Gold Ring
+            Box(
+                modifier = Modifier
+                    .size(144.dp)
+                    .pointerInput(engineOn) {
+                        detectTapGestures(
+                            onPress = {
+                                isHoldingEngine = true
+                                tryAwaitRelease()
+                                isHoldingEngine = false
+                            }
+                        )
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                // Outer glowing halo + track + hold progress arc
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val strokeW = 7.dp.toPx()
+                    val inset = strokeW / 2f + 2.dp.toPx()
+                    val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
+                    val topLeft = Offset(inset, inset)
+
+                    // Subtle dark ring track
+                    drawArc(
+                        color = Color(0xFF282C35),
+                        startAngle = 0f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokeW)
+                    )
+
+                    // Passive warm white-gold glow ring
+                    drawArc(
+                        brush = Brush.sweepGradient(
+                            listOf(
+                                gold.copy(alpha = 0.25f),
+                                Color.White.copy(alpha = if (engineOn) 0.85f else 0.55f),
+                                goldBright.copy(alpha = 0.70f),
+                                gold.copy(alpha = 0.25f)
+                            )
+                        ),
+                        startAngle = -90f,
+                        sweepAngle = if (engineOn) 360f else 240f,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokeW * 0.55f, cap = StrokeCap.Round)
+                    )
+
+                    // Active Hold-to-Start bright white ring progress
+                    if (holdProgress > 0f) {
+                        drawArc(
+                            color = Color.White,
+                            startAngle = -90f,
+                            sweepAngle = holdProgress * 360f,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokeW + 2.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                    }
+                }
+
+                // Brushed Dark Metal Inner Circle
+                Box(
+                    modifier = Modifier
+                        .size(116.dp)
+                        .shadow(
+                            elevation = if (engineOn || isHoldingEngine) 22.dp else 10.dp,
+                            shape = CircleShape,
+                            ambientColor = gold,
+                            spotColor = gold
+                        )
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                colors = if (engineOn) {
+                                    listOf(Color(0xFF2E2A1E), Color(0xFF17191E))
+                                } else {
+                                    listOf(Color(0xFF2B2F38), Color(0xFF181A20))
+                                }
+                            )
+                        )
+                        .border(
+                            BorderStroke(1.dp, gold.copy(alpha = if (engineOn || isHoldingEngine) 0.75f else 0.30f)),
+                            CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PowerSettingsNew,
+                            contentDescription = "Hold to start engine",
+                            tint = if (engineOn || isHoldingEngine) goldBright else gold,
+                            modifier = Modifier.size(30.dp)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = if (engineOn) {
+                                if (isAr) "إيقاف" else "HOLD TO STOP"
+                            } else {
+                                if (isAr) "اضغط مطولاً" else "HOLD TO START"
+                            },
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.6.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = if (engineOn && engineWarmupSeconds > 0) {
+                                "${status.engineTempC}°C"
+                            } else {
+                                if (isAr) "المحرك" else "ENGINE"
+                            },
+                            color = mutedText,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.8.sp
+                        )
+                    }
                 }
             }
 
+            Spacer(modifier = Modifier.width(10.dp))
+
+            // Right Column (Lights / Status)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                FlankCommandButton(
+                    icon = Icons.Rounded.Lightbulb,
+                    label = if (status.headlightsOn || status.taillightsOn) {
+                        if (isAr) "الأضواء تعمل" else "LIGHTS ON"
+                    } else {
+                        if (isAr) "الأضواء" else "LIGHTS"
+                    },
+                    active = status.headlightsOn || status.taillightsOn,
+                    gold = gold,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onToggleLights()
+                    }
+                )
+                FlankCommandButton(
+                    icon = Icons.Rounded.DirectionsCar,
+                    label = if (isAr) "حالة المركبة" else "VEHICLE",
+                    active = false,
+                    gold = gold,
+                    onClick = onOpenVehicleHealth
+                )
+            }
+        }
+
+        // Active Mode Chips (Sentry / Valet / Guest Key) if enabled
+        if (sentryMode || valetMode || guestKeyCode != null) {
+            Spacer(modifier = Modifier.height(14.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 2.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Left Circle: Lock
-                CircularRemoteButton(
-                    icon = Icons.Rounded.Lock,
-                    label = s.lockAction,
-                    active = isLocked,
-                    accent = colors.accent,
-                    onClick = {
-                        if (!isLocked) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            flashPulse = true
-                            onToggleLock()
-                        }
-                    }
-                )
-
-                // Center Large Circle: Engine Start / Stop
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(92.dp)
-                            .shadow(
-                                elevation = if (engineOn) 18.dp else 8.dp,
-                                shape = CircleShape,
-                                ambientColor = colors.accent
-                            )
-                            .clip(CircleShape)
-                            .background(
-                                Brush.radialGradient(
-                                    colors = if (engineOn) {
-                                        listOf(colors.accent, colors.accent.copy(alpha = 0.72f))
-                                    } else {
-                                        listOf(Color(0xFF232732), Color(0xFF13161E))
-                                    }
-                                )
-                            )
-                            .border(
-                                BorderStroke(
-                                    width = if (engineOn) 2.dp else 1.5.dp,
-                                    color = if (engineOn) Color.White.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.14f)
-                                ),
-                                shape = CircleShape
-                            )
-                            .pointerInput(engineOn) {
-                                detectTapGestures(
-                                    onPress = {
-                                        isHoldingEngine = true
-                                        tryAwaitRelease()
-                                        isHoldingEngine = false
-                                    }
-                                )
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (holdProgress > 0f) {
-                            CircularProgressIndicator(
-                                progress = { holdProgress },
-                                modifier = Modifier.fillMaxSize().padding(4.dp),
-                                color = Color.White,
-                                strokeWidth = 3.dp
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                imageVector = Icons.Rounded.PowerSettingsNew,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(26.dp)
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = if (engineOn) (if (isAr) "إيقاف" else "Stop") else (if (isAr) "تشغيل" else "Start"),
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                    if (engineOn) {
-                        Text(
-                            text = if (isAr) "تسخين ${status.engineTempC}°C (${engineWarmupSeconds}ث)"
-                            else "Warming ${status.engineTempC}°C (${engineWarmupSeconds}s)",
-                            color = colors.accent,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-
-                // Right Circle: Unlock
-                CircularRemoteButton(
-                    icon = Icons.Rounded.LockOpen,
-                    label = s.unlockAction,
-                    active = !isLocked,
-                    accent = Color(0xFFF59E0B),
-                    onClick = {
-                        if (isLocked) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            flashPulse = true
-                            onToggleLock()
-                        }
-                    }
-                )
-            }
-
-            if (sentryMode || valetMode || guestKeyCode != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (sentryMode) {
-                        LiquidGlassPill(selected = true) {
-                            Text(if (isAr) "🛡️ الحراسة نشطة" else "🛡️ Sentry Armed", color = colors.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    if (valetMode) {
-                        LiquidGlassPill(selected = true) {
-                            Text(if (isAr) "🔒 وضع الفاليه" else "🔒 Valet Active", color = Color(0xFFF59E0B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    if (guestKeyCode != null) {
-                        LiquidGlassPill {
-                            Text("🔑 $guestKeyCode", color = colors.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                if (sentryMode) {
+                    LiquidGlassPill(selected = true) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Rounded.Shield, null, tint = gold, modifier = Modifier.size(13.dp))
+                            Text(if (isAr) "الحراسة نشطة" else "Sentry Active", color = gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
-            }
-
-            // "Everything Looks Good" Card (matching reference)
-            val needsAttention = !status.doorsLocked || status.headlightsOn || status.checkEngineWarning
-            LiquidGlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                highlightAccent = needsAttention || flashPulse,
-                contentPadding = 16.dp
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = when {
-                                    status.checkEngineWarning -> if (isAr) "تنبيه فحص المحرك" else "Check Engine Alert"
-                                    !status.doorsLocked -> if (isAr) "السيارة غير مقفلة" else "Vehicle Unlocked"
-                                    else -> if (isAr) "كل شيء على ما يرام" else "Everything Looks Good"
-                                },
-                                color = statusTextColor,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = when {
-                                    !status.doorsLocked -> s.smartReminderUnlocked
-                                    status.headlightsOn -> s.smartReminderLights
-                                    else -> if (isAr) "سيارتك XYLORYN مؤمّنة بالكامل ولا توجد أعطال"
-                                    else "Your vehicle is secured and has no health issues"
-                                },
-                                color = colors.textSecondary,
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp
-                            )
-                        }
-                        Icon(
-                            imageVector = if (needsAttention) Icons.Rounded.Warning else Icons.Rounded.CheckCircle,
-                            contentDescription = null,
-                            tint = if (needsAttention) Color(0xFFF59E0B) else Color(0xFF10B981),
-                            modifier = Modifier.size(22.dp)
-                        )
+                if (valetMode) {
+                    LiquidGlassPill(selected = true) {
+                        Text(if (isAr) "وضع الفاليه" else "Valet Active", color = Color(0xFFF59E0B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
-
-                    LinearProgressIndicator(
-                        progress = { status.fuelPercent / 100f },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(50)),
-                        color = Color(0xFF60A5FA),
-                        trackColor = colors.subtleDivider
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "${formatLocalizedNumber(status.fuelPercent, language)}% ${s.fuelLabel}",
-                            color = colors.textPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "${formatLocalizedNumber(status.batteryPercent, language)}% ${s.batteryLabel}",
-                            color = colors.textSecondary,
-                            fontSize = 11.sp
-                        )
-                    }
-
-                    HorizontalDivider(color = colors.subtleDivider)
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (!status.doorsLocked || status.headlightsOn) {
-                            LiquidGlassPill(
-                                selected = true,
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    flashPulse = true
-                                    onSecureNow()
-                                }
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.Shield, contentDescription = null, tint = colors.accent, modifier = Modifier.size(14.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(s.smartReminderAction, color = colors.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFF1C2331))
-                                    .clickable(onClick = onOpenVehicleHealth)
-                                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                            ) {
-                                Text(
-                                    text = if (isAr) "جدول الصيانة" else "Schedule Service",
-                                    color = Color(0xFF60A5FA),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.clickable(onClick = onOpenVehicleHealth)
-                        ) {
-                            Text(
-                                text = if (isAr) "حالة المركبة" else "Vehicle Status",
-                                color = colors.textPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = colors.textSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                }
+                if (guestKeyCode != null) {
+                    LiquidGlassPill {
+                        Text("KEY $guestKeyCode", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
+        }
 
-            // Location / Map Preview Card — clicking opens the Map screen!
-            LiquidGlassCard(
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // Compact Secure/AI Quick Action Strip
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onOpenMap),
-                contentPadding = 14.dp
+                    .weight(1f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF1C1F26))
+                    .border(1.dp, gold.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
+                    .clickable(onClick = onOpenAi)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = Color(0xFF60A5FA), modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (isAr) "الموقع والخريطة" else "Location",
-                                color = colors.textPrimary,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = if (isAr) "عرض على الخريطة" else "View on Map",
-                                color = Color(0xFF60A5FA),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = Color(0xFF60A5FA), modifier = Modifier.size(18.dp))
-                        }
-                    }
-
-                    // Mini Dark Map Preview
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(92.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color(0xFF0D111A)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val w = size.width
-                            val h = size.height
-                            for (i in 1..4) {
-                                drawLine(Color(0xFF1A2233), Offset(0f, h * i / 5f), Offset(w, h * i / 5f), 2f)
-                                drawLine(Color(0xFF1A2233), Offset(w * i / 5f, 0f), Offset(w * i / 5f, h), 2f)
-                            }
-                            val p = Path().apply {
-                                moveTo(w * 0.2f, h * 0.75f)
-                                cubicTo(w * 0.4f, h * 0.7f, w * 0.45f, h * 0.3f, w * 0.75f, h * 0.3f)
-                            }
-                            drawPath(p, Color(0xFF2563EB), style = Stroke(width = 6f, cap = StrokeCap.Round))
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF2563EB)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-            }
-        } else if (homeSubTab == 1) {
-            // Quick Controls Sub-tab
-            LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onToggleLock()
-                            },
-                            modifier = Modifier.weight(1f).height(50.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (status.doorsLocked) colors.accent else colors.glassElevated,
-                                contentColor = if (status.doorsLocked) Color.White else colors.textPrimary
-                            )
-                        ) {
-                            Icon(if (status.doorsLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (status.doorsLocked) s.unlockAction else s.lockAction, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        Button(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onToggleLights()
-                            },
-                            modifier = Modifier.weight(1f).height(50.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (status.headlightsOn || status.taillightsOn) colors.accent.copy(alpha = 0.2f) else colors.glassElevated,
-                                contentColor = if (status.headlightsOn || status.taillightsOn) colors.accent else colors.textPrimary
-                            )
-                        ) {
-                            Icon(Icons.Rounded.Lightbulb, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(s.lightsAction, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-
-                    HorizontalDivider(color = colors.subtleDivider)
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(if (status.doorsLocked) s.lockedLabel else s.unlockedLabel, color = colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text(if (status.headlightsOn || status.taillightsOn) s.lightsOnLabel else s.lightsOffLabel, color = colors.textSecondary, fontSize = 13.sp)
-                    }
-                }
-            }
-        } else {
-            // Help Center Sub-tab: XYLORYN AI OR Contact Support Email
-            LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.AutoAwesome, null, tint = gold, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (isAr) "كيف يمكننا مساعدتك؟" else "How can we help you?",
-                        color = colors.textPrimary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
+                        text = if (isAr) "مساعد XYLORYN" else "XYLORYN AI",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                }
+            }
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(colors.glassElevated)
-                            .border(1.dp, colors.glassBorder, RoundedCornerShape(16.dp))
-                            .clickable(onClick = onOpenAi)
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Box(
-                                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(colors.accent.copy(alpha = 0.18f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = if (isAr) "تحدث مع XYLORYN AI" else "Ask XYLORYN AI",
-                                    color = colors.textPrimary,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = if (isAr) "مساعدك الذكي الفوري لصيانة وتشغيل السيارة" else "Instant smart assistant for diagnostics & controls",
-                                    color = colors.textSecondary,
-                                    fontSize = 11.sp
-                                )
-                            }
+            if (!status.doorsLocked || status.headlightsOn) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(gold.copy(alpha = 0.18f))
+                        .border(1.dp, gold.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            flashPulse = true
+                            onSecureNow()
                         }
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = colors.textSecondary)
-                    }
-
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(colors.glassElevated)
-                            .border(1.dp, colors.glassBorder, RoundedCornerShape(16.dp))
-                            .clickable {
-                                runCatching { uriHandler.openUri("mailto:support@xyloryn.com?subject=XYLORYN%20Owner%20Support") }
-                            }
-                            .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Box(
-                                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF2563EB).copy(alpha = 0.18f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Rounded.Email, contentDescription = null, tint = Color(0xFF60A5FA), modifier = Modifier.size(20.dp))
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = if (isAr) "تواصل عبر البريد الإلكتروني" else "Contact Our Email",
-                                    color = colors.textPrimary,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "support@xyloryn.com",
-                                    color = Color(0xFF60A5FA),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = colors.textSecondary)
+                        Icon(Icons.Rounded.Shield, null, tint = goldBright, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = s.smartReminderAction,
+                            color = goldBright,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun HeroStatCapsule(
+    icon: ImageVector,
+    value: String,
+    label: String,
+    gold: Color,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF23262E), Color(0xFF191C22))
+                )
+            )
+            .border(
+                BorderStroke(
+                    1.dp,
+                    Brush.linearGradient(
+                        listOf(gold.copy(alpha = 0.72f), gold.copy(alpha = 0.22f))
+                    )
+                ),
+                RoundedCornerShape(50)
+            )
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = gold,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Column {
+            Text(
+                text = value,
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1
+            )
+            Text(
+                text = label,
+                color = Color(0xFF9EA5B5),
+                fontSize = 9.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.8.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
 
 @Composable
-private fun CircularRemoteButton(
+private fun FlankCommandButton(
     icon: ImageVector,
     label: String,
     active: Boolean,
-    accent: Color,
+    gold: Color,
     onClick: () -> Unit
 ) {
-    val colors = LocalXylorynColors.current
     Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(62.dp)
-                .clip(CircleShape)
-                .background(if (active) accent.copy(alpha = 0.16f) else colors.glassElevated)
-                .border(
-                    BorderStroke(1.dp, if (active) accent.copy(alpha = 0.55f) else colors.glassBorder),
-                    CircleShape
-                )
-                .clickable(onClick = onClick),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = if (active) accent else colors.textPrimary,
-                modifier = Modifier.size(24.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(66.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (active) gold.copy(alpha = 0.16f) else Color(0xFF1F2229)
             )
-        }
+            .border(
+                BorderStroke(
+                    1.dp,
+                    if (active) gold.copy(alpha = 0.75f) else Color(0x28FFFFFF)
+                ),
+                RoundedCornerShape(16.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (active) gold else Color(0xFFD5DAE6),
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = label,
-            color = colors.textSecondary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
+            color = if (active) gold else Color(0xFFB8BFCE),
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.5.sp,
+            maxLines = 2,
+            lineHeight = 11.sp,
+            textAlign = TextAlign.Center,
             overflow = TextOverflow.Ellipsis
         )
     }

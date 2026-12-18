@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun LiquidGlassCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(24.dp),
+    shape: Shape = RoundedCornerShape(22.dp),
     contentPadding: Dp = 18.dp,
     highlightAccent: Boolean = false,
     content: @Composable BoxScope.() -> Unit
@@ -30,8 +30,8 @@ fun LiquidGlassCard(
     val glassGradient = if (colors.isDark) {
         Brush.verticalGradient(
             listOf(
-                Color(0xCC181B24),
-                Color(0xB3101219)
+                Color(0xE622252C),
+                Color(0xE617191E)
             )
         )
     } else {
@@ -46,15 +46,16 @@ fun LiquidGlassCard(
     val borderBrush = if (highlightAccent) {
         Brush.linearGradient(
             listOf(
-                colors.accent.copy(alpha = 0.65f),
-                colors.glassBorder
+                colors.accent.copy(alpha = 0.78f),
+                colors.accent.copy(alpha = 0.25f)
             )
         )
     } else if (colors.isDark) {
         Brush.linearGradient(
             listOf(
-                Color(0x38FFFFFF),
-                Color(0x12FFFFFF)
+                Color(0x4DE6C875),
+                Color(0x1AE6C875),
+                Color(0x28FFFFFF)
             )
         )
     } else {
@@ -71,8 +72,8 @@ fun LiquidGlassCard(
             .shadow(
                 elevation = if (colors.isDark) 10.dp else 8.dp,
                 shape = shape,
-                ambientColor = Color.Black.copy(alpha = if (colors.isDark) 0.45f else 0.08f),
-                spotColor = Color.Black.copy(alpha = if (colors.isDark) 0.45f else 0.08f)
+                ambientColor = Color.Black.copy(alpha = if (colors.isDark) 0.50f else 0.08f),
+                spotColor = Color.Black.copy(alpha = if (colors.isDark) 0.50f else 0.08f)
             )
             .clip(shape)
             .background(glassGradient)
@@ -92,11 +93,11 @@ fun LiquidGlassPill(
     val colors = LocalXylorynColors.current
     val shape = RoundedCornerShape(50)
     val bgColor = when {
-        selected -> colors.accent.copy(alpha = if (colors.isDark) 0.24f else 0.14f)
-        colors.isDark -> Color(0x99181B24)
+        selected -> colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
+        colors.isDark -> Color(0xCC1E2128)
         else -> Color(0xD9FFFFFF)
     }
-    val borderColor = if (selected) colors.accent else colors.glassBorder
+    val borderColor = if (selected) colors.accent else Color(0x38E6C875)
 
     if (onClick != null) {
         Surface(

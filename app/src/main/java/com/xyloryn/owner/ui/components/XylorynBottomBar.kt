@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,10 +14,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.HorizontalDivider
@@ -27,6 +30,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -43,9 +48,9 @@ fun XylorynBottomBar(
     modifier: Modifier = Modifier
 ) {
     val s = LocalStrings.current
-    val barBg = Color(0xFF161920)
-    val activeColor = Color(0xFFE6C875) // Light Gold
-    val inactiveColor = Color(0xFF9BA3B4)
+    val barBg = Color(0xFF141619)
+    val activeColor = Color(0xFFE6C875) // Warm Metallic Gold
+    val inactiveColor = Color(0xFF8E95A5)
 
     Column(
         modifier = modifier
@@ -53,11 +58,11 @@ fun XylorynBottomBar(
             .background(barBg)
             .navigationBarsPadding()
     ) {
-        HorizontalDivider(color = Color(0x2EE6C875), thickness = 0.75.dp)
+        HorizontalDivider(color = Color(0x28E6C875), thickness = 0.75.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = 6.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -71,7 +76,7 @@ fun XylorynBottomBar(
                 modifier = Modifier.weight(1f)
             )
             DockedTabItem(
-                icon = Icons.Rounded.LocationOn,
+                icon = Icons.Rounded.Map,
                 label = "Map",
                 selected = activeTab == BottomTab.MAP,
                 activeColor = activeColor,
@@ -125,31 +130,56 @@ private fun DockedTabItem(
         label = "dockedTabColor"
     )
 
-    Column(
+    Box(
         modifier = modifier
+            .background(
+                if (selected) {
+                    Brush.verticalGradient(
+                        listOf(
+                            activeColor.copy(alpha = 0.16f),
+                            Color.Transparent
+                        )
+                    )
+                } else {
+                    Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+                }
+            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick
             )
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .padding(bottom = 8.dp),
+        contentAlignment = Alignment.TopCenter
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = fgColor,
-            modifier = Modifier.size(22.dp)
-        )
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(
-            text = label,
-            color = fgColor,
-            fontSize = 10.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Top
+        ) {
+            // Glowing top gold indicator bar for active tab
+            Box(
+                modifier = Modifier
+                    .width(if (selected) 36.dp else 0.dp)
+                    .height(2.5.dp)
+                    .clip(RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp))
+                    .background(if (selected) activeColor else Color.Transparent)
+            )
+            Spacer(modifier = Modifier.height(7.dp))
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = fgColor,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = label,
+                color = fgColor,
+                fontSize = 10.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
