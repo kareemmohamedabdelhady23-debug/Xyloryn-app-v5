@@ -6,7 +6,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,8 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,11 +27,10 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.xyloryn.owner.i18n.LocalStrings
-import com.xyloryn.owner.ui.components.XylorynCompanyLogo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -41,154 +38,125 @@ import kotlinx.coroutines.launch
 fun SplashScreen(
     onFinished: () -> Unit
 ) {
-    val s = LocalStrings.current
-
-    val trailProgress = remember { Animatable(0f) }
-    val logoAlpha = remember { Animatable(0f) }
-    val logoScale = remember { Animatable(0.92f) }
-    val sheenProgress = remember { Animatable(-0.4f) }
-    val sloganAlpha = remember { Animatable(0f) }
+    val glowAlpha = remember { Animatable(0f) }
+    val textAlpha = remember { Animatable(0f) }
+    val textScale = remember { Animatable(0.84f) }
+    val shimmerProgress = remember { Animatable(-0.3f) }
+    val lineAlpha = remember { Animatable(0f) }
     val screenAlpha = remember { Animatable(1f) }
 
     LaunchedEffect(Unit) {
-        // 1. Subtle Blood Red light trails
+        // Pure black -> golden XYLORYN V7 emerging from nothing with soft glow & shimmer (no Skip)
         launch {
-            trailProgress.animateTo(1f, tween(1300, easing = FastOutSlowInEasing))
-        }
-        delay(280)
-        // 2. Gradual reveal of the exact metallic company logo
-        launch {
-            logoAlpha.animateTo(1f, tween(950, easing = FastOutSlowInEasing))
+            glowAlpha.animateTo(1f, tween(950, easing = FastOutSlowInEasing))
         }
         launch {
-            logoScale.animateTo(1f, tween(1100, easing = FastOutSlowInEasing))
+            textAlpha.animateTo(1f, tween(1100, easing = FastOutSlowInEasing))
         }
-        delay(650)
-        // 3. Controlled metallic reflection sweep
         launch {
-            sheenProgress.animateTo(1.4f, tween(950, easing = LinearEasing))
+            textScale.animateTo(1f, tween(1350, easing = FastOutSlowInEasing))
         }
         delay(350)
-        // 4. Reveal POWER | SILENCE | CONTROL
-        sloganAlpha.animateTo(1f, tween(700, easing = FastOutSlowInEasing))
-        delay(850)
-        // 5. Smooth transition to Home
+        launch {
+            shimmerProgress.animateTo(1.35f, tween(1150, easing = LinearEasing))
+        }
+        delay(400)
+        launch {
+            lineAlpha.animateTo(1f, tween(650, easing = FastOutSlowInEasing))
+        }
+        delay(1050)
         screenAlpha.animateTo(0f, tween(450, easing = FastOutSlowInEasing))
         onFinished()
     }
+
+    val goldDark = Color(0xFFB88D38)
+    val goldMid = Color(0xFFE6C875)
+    val goldBright = Color(0xFFFFF0B8)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .alpha(screenAlpha.value)
-            .background(Color(0xFF050608))
+            .background(Color.Black),
+        contentAlignment = Alignment.Center
     ) {
-        // Subtle Blood Red light trails & controlled studio glow
+        // Soft ambient radial golden glow behind the wordmark
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            val p = trailProgress.value
-
-            // Top subtle red light trail
-            val topLen = w * 0.65f * p
-            drawLine(
-                brush = Brush.horizontalGradient(
-                    colors = listOf(Color.Transparent, Color(0xFFD91E2A), Color(0xFFFF4D58), Color.Transparent),
-                    startX = (w - topLen) * 0.5f,
-                    endX = (w + topLen) * 0.5f
-                ),
-                start = Offset((w - topLen) * 0.5f, h * 0.14f),
-                end = Offset((w + topLen) * 0.5f, h * 0.14f),
-                strokeWidth = 2.5f
-            )
-
-            // Bottom subtle red light trail
-            drawLine(
-                brush = Brush.horizontalGradient(
-                    colors = listOf(Color.Transparent, Color(0xFFD91E2A), Color(0xFFFF4D58), Color.Transparent),
-                    startX = (w - topLen) * 0.5f,
-                    endX = (w + topLen) * 0.5f
-                ),
-                start = Offset((w - topLen) * 0.5f, h * 0.86f),
-                end = Offset((w + topLen) * 0.5f, h * 0.86f),
-                strokeWidth = 2.5f
-            )
-
-            // Controlled subtle ambient red halo behind logo
+            val center = Offset(size.width / 2f, size.height / 2f)
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0x2ED91E2A),
+                        goldMid.copy(alpha = 0.22f * glowAlpha.value),
+                        goldDark.copy(alpha = 0.08f * glowAlpha.value),
                         Color.Transparent
                     ),
-                    center = Offset(w * 0.5f, h * 0.45f),
-                    radius = w * 0.48f
+                    center = center,
+                    radius = size.minDimension * 0.65f
                 ),
-                center = Offset(w * 0.5f, h * 0.45f),
-                radius = w * 0.48f
+                center = center,
+                radius = size.minDimension * 0.65f
             )
         }
 
-        // Skip button (top end)
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .statusBarsPadding()
-                .padding(20.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Color(0x26FFFFFF))
-                .clickable { onFinished() }
-                .padding(horizontal = 14.dp, vertical = 7.dp)
-        ) {
-            Text(
-                text = s.splashSkip,
-                color = Color(0xFFD0D5DD),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium
-            )
-        }
-
-        // Center Official Metallic Company Logo + Tagline
         Column(
-            modifier = Modifier.align(Alignment.Center),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .scale(textScale.value)
+                .alpha(textAlpha.value)
+                .padding(horizontal = 24.dp)
         ) {
+            val p = shimmerProgress.value
+            val wordmarkBrush = Brush.linearGradient(
+                colorStops = arrayOf(
+                    0.0f to goldDark,
+                    (p - 0.18f).coerceIn(0f, 1f) to goldMid,
+                    p.coerceIn(0f, 1f) to goldBright,
+                    (p + 0.18f).coerceIn(0f, 1f) to goldMid,
+                    1.0f to goldDark
+                )
+            )
+
+            Text(
+                text = "XYLORYN V7",
+                style = TextStyle(
+                    brush = wordmarkBrush,
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 6.sp
+                )
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Subtle golden hairline accent fading in beneath the wordmark
             Box(
                 modifier = Modifier
-                    .size(230.dp)
-                    .alpha(logoAlpha.value)
-                    .scale(logoScale.value)
-            ) {
-                XylorynCompanyLogo(modifier = Modifier.fillMaxSize())
-
-                // Controlled metallic sheen reflection sweep
-                val sp = sheenProgress.value
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val x0 = size.width * sp
-                    drawRect(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
+                    .width(150.dp)
+                    .height(1.5.dp)
+                    .alpha(lineAlpha.value)
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
                                 Color.Transparent,
-                                Color(0x28FFFFFF),
+                                goldMid,
+                                goldBright,
+                                goldMid,
                                 Color.Transparent
-                            ),
-                            start = Offset(x0 - 80f, 0f),
-                            end = Offset(x0 + 80f, size.height)
+                            )
                         )
                     )
-                }
-            }
+            )
 
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Text(
-                text = s.companySlogan,
-                color = Color(0xFFE5E7EB),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 3.2.sp,
-                modifier = Modifier.alpha(sloganAlpha.value)
+                text = "SUPER EDITION SP",
+                color = goldMid.copy(alpha = 0.72f * lineAlpha.value),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 4.sp
             )
         }
     }

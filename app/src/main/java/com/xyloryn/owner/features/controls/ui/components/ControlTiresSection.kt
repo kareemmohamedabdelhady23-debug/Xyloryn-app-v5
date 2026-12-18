@@ -86,22 +86,36 @@ fun ControlTiresSection(
                     }
                 }
 
-                // Realistic Top-Down Supercar with Floating PSI Badges
+                // Large Seamless Top-Down XYLORYN Supercar with Warm Golden Halo Glow
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(310.dp)
+                        .height(390.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(Color(0xFF1D2028)),
+                        .background(Color(0xFF141619)),
                     contentAlignment = Alignment.Center
                 ) {
+                    // Warm golden ambient glow underneath the overhead supercar
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        Color(0xFFE6C875).copy(alpha = 0.24f),
+                                        Color(0xFFE6C875).copy(alpha = 0.06f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
                     Image(
                         painter = painterResource(id = R.drawable.car_top_transparent),
                         contentDescription = "XYLORYN Top-Down Supercar",
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 42.dp, vertical = 8.dp)
+                            .padding(horizontal = 4.dp, vertical = 2.dp)
                     )
                     Box(
                         modifier = Modifier
@@ -109,9 +123,10 @@ fun ControlTiresSection(
                             .background(
                                 Brush.verticalGradient(
                                     listOf(
-                                        Color(0xFF1D2028).copy(alpha = 0.25f),
+                                        Color(0xFF141619).copy(alpha = 0.35f),
                                         Color.Transparent,
-                                        Color(0xFF1D2028).copy(alpha = 0.35f)
+                                        Color.Transparent,
+                                        Color(0xFF141619).copy(alpha = 0.35f)
                                     )
                                 )
                             )
