@@ -97,6 +97,7 @@ import com.xyloryn.owner.notifications.XylorynSoundPlayer
 import com.xyloryn.owner.ui.theme.LiquidGlassCard
 import com.xyloryn.owner.ui.theme.LocalXylorynColors
 import kotlinx.coroutines.delay
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.rounded.Add
@@ -1147,7 +1148,22 @@ private fun LightsStudioSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 1. Hero Supercar Preview with Live Ambient Floor Underglow & Callouts
+        // 1. Hero Supercar Preview with Real Per-Color Studio Renders (Crossfade, Zero Car Overlap)
+        val activeCarRes = remember(ambientRgbHex, status.ambientOn) {
+            if (!status.ambientOn) {
+                R.drawable.car_angle_45_1
+            } else {
+                when (ambientRgbHex.uppercase()) {
+                    "#E53935" -> R.drawable.car_lights_red
+                    "#1E6BFF" -> R.drawable.car_lights_blue
+                    "#F8FAFC" -> R.drawable.car_lights_white
+                    "#10B981" -> R.drawable.car_lights_green
+                    "#8B5CF6" -> R.drawable.car_lights_violet
+                    else -> R.drawable.car_angle_45_1
+                }
+            }
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1155,55 +1171,28 @@ private fun LightsStudioSection(
                 .clip(RoundedCornerShape(18.dp))
                 .background(bg)
         ) {
-            // Dynamic floor underglow + top subtle aura responding to selected ambient color & brightness
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val baseIntensity = if (status.ambientOn) ambientBrightness.coerceIn(0f, 1f) else 0f
-                val pulseBoost = welcomePulse.value * 0.45f
-                val effectiveAlpha = (baseIntensity * 0.62f + pulseBoost).coerceIn(0f, 0.92f)
-                val glowColor = if (welcomePulse.value > 0.05f && !status.ambientOn) gold else activeAmbientColor
-
-                if (effectiveAlpha > 0.01f) {
-                    // Wide atmospheric tint behind car
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                glowColor.copy(alpha = (effectiveAlpha * 0.34f).coerceIn(0f, 0.45f)),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width * 0.46f, size.height * 0.56f),
-                            radius = size.width * 0.52f
-                        ),
-                        center = Offset(size.width * 0.46f, size.height * 0.56f),
-                        radius = size.width * 0.52f
-                    )
-                }
-
-                // Subtle bottom reflection glow under tires & splitter
-                if (effectiveAlpha > 0.01f) {
-                    drawOval(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                glowColor.copy(alpha = effectiveAlpha),
-                                glowColor.copy(alpha = effectiveAlpha * 0.38f),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width * 0.45f, size.height * 0.78f),
-                            radius = size.width * 0.44f
-                        ),
-                        topLeft = Offset(size.width * 0.02f, size.height * 0.63f),
-                        size = androidx.compose.ui.geometry.Size(size.width * 0.88f, size.height * 0.32f)
-                    )
-                }
+            Crossfade(
+                targetState = activeCarRes,
+                animationSpec = tween(durationMillis = 420),
+                label = "ambient_car_render"
+            ) { resId ->
+                Image(
+                    painter = painterResource(id = resId),
+                    contentDescription = "XYLORYN Lighting Studio Preview",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
 
-            Image(
-                painter = painterResource(id = R.drawable.car_angle_45_1),
-                contentDescription = "XYLORYN Lighting Studio Preview",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 4.dp)
-            )
+            // Dim slightly when ambient is off or brightness is turned down (keeps car natural)
+            val dimAlpha = if (!status.ambientOn) 0.28f else ((1f - ambientBrightness) * 0.28f).coerceIn(0f, 0.28f)
+            if (dimAlpha > 0.01f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(bg.copy(alpha = dimAlpha))
+                )
+            }
 
             // Seamless obsidian edge blending into #141619
             Box(
@@ -1212,10 +1201,10 @@ private fun LightsStudioSection(
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                bg.copy(alpha = 0.65f),
+                                bg.copy(alpha = 0.52f),
                                 Color.Transparent,
                                 Color.Transparent,
-                                bg.copy(alpha = 0.78f)
+                                bg.copy(alpha = 0.68f)
                             )
                         )
                     )
@@ -1226,36 +1215,33 @@ private fun LightsStudioSection(
                     .background(
                         Brush.horizontalGradient(
                             colors = listOf(
-                                bg.copy(alpha = 0.85f),
+                                bg.copy(alpha = 0.72f),
                                 Color.Transparent,
                                 Color.Transparent,
-                                bg.copy(alpha = 0.85f)
+                                bg.copy(alpha = 0.72f)
                             )
                         )
                     )
             )
 
-            // Second crisp under-chassis neon strip drawn right over the floor reflection
+            // Only for custom RGB (+) colors: subtle reflection strip strictly BELOW the car tires
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val baseIntensity = if (status.ambientOn) ambientBrightness.coerceIn(0f, 1f) else 0f
-                val pulseBoost = welcomePulse.value * 0.65f
-                val floorAlpha = (baseIntensity * 0.58f + pulseBoost).coerceIn(0f, 0.90f)
-                val glowColor = if (welcomePulse.value > 0.05f && !status.ambientOn) gold else activeAmbientColor
-
-                if (floorAlpha > 0.01f) {
-                    drawOval(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                glowColor.copy(alpha = floorAlpha),
-                                glowColor.copy(alpha = floorAlpha * 0.32f),
-                                Color.Transparent
+                if (isCustomHex && status.ambientOn) {
+                    val floorAlpha = (ambientBrightness * 0.55f).coerceIn(0f, 0.55f)
+                    if (floorAlpha > 0.02f) {
+                        drawOval(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    activeAmbientColor.copy(alpha = floorAlpha),
+                                    Color.Transparent
+                                ),
+                                center = Offset(size.width * 0.48f, size.height * 0.87f),
+                                radius = size.width * 0.34f
                             ),
-                            center = Offset(size.width * 0.44f, size.height * 0.79f),
-                            radius = size.width * 0.36f
-                        ),
-                        topLeft = Offset(size.width * 0.08f, size.height * 0.69f),
-                        size = androidx.compose.ui.geometry.Size(size.width * 0.72f, size.height * 0.19f)
-                    )
+                            topLeft = Offset(size.width * 0.14f, size.height * 0.81f),
+                            size = androidx.compose.ui.geometry.Size(size.width * 0.68f, size.height * 0.12f)
+                        )
+                    }
                 }
 
                 // Subtle headlight pulse flash on Welcome Test
@@ -1267,11 +1253,11 @@ private fun LightsStudioSection(
                                 goldBright.copy(alpha = welcomePulse.value * 0.30f),
                                 Color.Transparent
                             ),
-                            center = Offset(size.width * 0.43f, size.height * 0.49f),
-                            radius = size.width * 0.14f
+                            center = Offset(size.width * 0.43f, size.height * 0.50f),
+                            radius = size.width * 0.12f
                         ),
-                        center = Offset(size.width * 0.43f, size.height * 0.49f),
-                        radius = size.width * 0.14f
+                        center = Offset(size.width * 0.43f, size.height * 0.50f),
+                        radius = size.width * 0.12f
                     )
                 }
 

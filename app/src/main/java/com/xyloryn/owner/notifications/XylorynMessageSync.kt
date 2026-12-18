@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
@@ -89,7 +90,9 @@ object XylorynMessageSync {
         val soundUri = Uri.parse("android.resource://${context.packageName}/$soundRes")
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_xyloryn)
+            .setColor(android.graphics.Color.parseColor("#E6C875"))
+            .setLargeIcon(runCatching { BitmapFactory.decodeResource(context.resources, R.drawable.xyloryn_company_logo) }.getOrNull())
             .setContentTitle(title)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))

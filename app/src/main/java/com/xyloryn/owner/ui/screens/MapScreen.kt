@@ -55,6 +55,8 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -134,6 +136,8 @@ fun MapScreen(
     presets: List<TripRoutePreset>,
     onSavePlan: (ScheduledTripPlan) -> Unit,
     onOpenAiVoice: () -> Unit,
+    engineRunning: Boolean = false,
+    onPrepareCarForTrip: () -> Unit = {},
     contentPadding: PaddingValues
 ) {
     val context = LocalContext.current
@@ -172,6 +176,25 @@ fun MapScreen(
     var activeRoute by remember { mutableStateOf<RouteResult?>(null) }
     var isRouting by remember { mutableStateOf(false) }
     var routeError by remember { mutableStateOf<String?>(null) }
+    var showPrepareCarDialog by remember { mutableStateOf(false) }
+
+    // Predictive live autocomplete as the user types (debounced 380ms)
+    LaunchedEffect(searchQuery) {
+        val q = searchQuery.trim()
+        if (q.length < 2) {
+            searchResults = emptyList()
+            isSearching = false
+            return@LaunchedEffect
+        }
+        if (selectedDest != null && q.equals(selectedDest?.shortName?.trim(), ignoreCase = true)) {
+            return@LaunchedEffect
+        }
+        delay(380L)
+        isSearching = true
+        val found = fetchNominatimPlaces(q)
+        searchResults = found
+        isSearching = false
+    }
 
     // Preview animation state along the golden route
     var previewCarPoint by remember { mutableStateOf<GeoPoint?>(null) }
@@ -611,13 +634,17 @@ fun MapScreen(
                 ) {
                     val dest = selectedDest
                     if (dest != null) {
-                        val uri = Uri.parse("google.navigation:q=${dest.lat},${dest.lon}&mode=d")
-                        val intent = Intent(Intent.ACTION_VIEW, uri).apply {
-                            setPackage("com.google.android.apps.maps")
-                        }
-                        runCatching { context.startActivity(intent) }.onFailure {
-                            val webUri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${dest.lat},${dest.lon}&travelmode=driving")
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, webUri)) }
+                        if (!engineRunning) {
+                            showPrepareCarDialog = true
+                        } else {
+                            val uri = Uri.parse("google.navigation:q=${dest.lat},${dest.lon}&mode=d")
+                            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                                setPackage("com.google.android.apps.maps")
+                            }
+                            runCatching { context.startActivity(intent) }.onFailure {
+                                val webUri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${dest.lat},${dest.lon}&travelmode=driving")
+                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, webUri)) }
+                            }
                         }
                     } else {
                         performSearch()
@@ -699,6 +726,73 @@ fun MapScreen(
                 }
             }
         }
+    }
+
+    if (showPrepareCarDialog && selectedDest != null) {
+        val dest = selectedDest!!
+        AlertDialog(
+            onDismissRequest = { showPrepareCarDialog = false },
+            containerColor = Color(0xFF1A1D22),
+            titleContentColor = gold,
+            title = {
+                Text(
+                    text = if (isAr) "تحب تجهّز عربيتك؟" else "Get your car ready?",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 18.sp
+                )
+            },
+            text = {
+                Text(
+                    text = if (isAr) {
+                        "ندوّر المحرك ونسخّن العربية قبل ما نبدأ التوجيه إلى ${dest.shortName}؟"
+                    } else {
+                        "Start the engine and warm up your XYLORYN before navigating to ${dest.shortName}?"
+                    },
+                    color = Color(0xFFD5DAE6),
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showPrepareCarDialog = false
+                    val uri = Uri.parse("google.navigation:q=${dest.lat},${dest.lon}&mode=d")
+                    val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                        setPackage("com.google.android.apps.maps")
+                    }
+                    runCatching { context.startActivity(intent) }.onFailure {
+                        val webUri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${dest.lat},${dest.lon}&travelmode=driving")
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, webUri)) }
+                    }
+                }) {
+                    Text(
+                        text = if (isAr) "انطلاق فقط" else "Navigate Only",
+                        color = muted,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showPrepareCarDialog = false
+                    onPrepareCarForTrip()
+                    val uri = Uri.parse("google.navigation:q=${dest.lat},${dest.lon}&mode=d")
+                    val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                        setPackage("com.google.android.apps.maps")
+                    }
+                    runCatching { context.startActivity(intent) }.onFailure {
+                        val webUri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${dest.lat},${dest.lon}&travelmode=driving")
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, webUri)) }
+                    }
+                }) {
+                    Text(
+                        text = if (isAr) "أيوه، دوّر وانطلق" else "Yes, Start & Go",
+                        color = goldBright,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+        )
     }
 }
 

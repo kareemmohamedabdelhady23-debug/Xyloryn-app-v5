@@ -329,6 +329,12 @@ class MainActivity : FragmentActivity() {
                                             presets = uiState.tripPresets,
                                             onSavePlan = viewModel::saveTripPlan,
                                             onOpenAiVoice = { viewModel.selectTab(BottomTab.AI) },
+                                            engineRunning = uiState.vehicleStatus.engineRunning,
+                                            onPrepareCarForTrip = {
+                                                if (!uiState.vehicleStatus.engineRunning) {
+                                                    viewModel.toggleEngine()
+                                                }
+                                            },
                                             contentPadding = innerPadding
                                         )
 
@@ -342,6 +348,10 @@ class MainActivity : FragmentActivity() {
                                             onAskAiMechanic = viewModel::askProactiveMechanic,
                                             wearItems = uiState.wearItems,
                                             gloveboxDocs = uiState.gloveboxDocs,
+                                            sentryMode = uiState.sentryMode,
+                                            valetMode = uiState.valetMode,
+                                            onToggleSentryMode = viewModel::toggleSentryMode,
+                                            onToggleValetMode = { viewModel.toggleValetMode(null) },
                                             contentPadding = innerPadding
                                         )
 

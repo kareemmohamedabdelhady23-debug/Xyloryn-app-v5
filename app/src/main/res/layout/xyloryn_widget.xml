@@ -7,6 +7,7 @@
     android:orientation="vertical"
     android:padding="14dp">
 
+    <!-- Header Row: Logo + Brand + Quick Lock Toggle Pill -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -14,8 +15,8 @@
         android:orientation="horizontal">
 
         <ImageView
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
             android:contentDescription="@string/app_name"
             android:scaleType="fitCenter"
             android:src="@drawable/xyloryn_company_logo" />
@@ -23,15 +24,16 @@
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
+            android:layout_marginStart="9dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="XYLORYN SUPER EDITION SP"
-                android:textColor="#FFFFFF"
+                android:letterSpacing="0.12"
+                android:text="XYLORYN V7"
+                android:textColor="#E6C875"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
@@ -39,20 +41,119 @@
                 android:id="@+id/widget_lock_status"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Locked • Demo"
-                android:textColor="#B0B8C5"
-                android:textSize="11sp" />
+                android:text="● CONNECTED • LOCKED"
+                android:textColor="#10B981"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_lock_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="#28E6C875"
+            android:paddingLeft="12dp"
+            android:paddingTop="5dp"
+            android:paddingRight="12dp"
+            android:paddingBottom="5dp"
+            android:text="UNLOCK"
+            android:textColor="#F6DFA0"
+            android:textSize="10sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/widget_telemetry"
+    <!-- Middle Supercar Mini Banner -->
+    <ImageView
+        android:id="@+id/widget_car_img"
+        android:layout_width="match_parent"
+        android:layout_height="72dp"
+        android:layout_marginTop="8dp"
+        android:contentDescription="XYLORYN Supercar"
+        android:scaleType="centerCrop"
+        android:src="@drawable/car_angle_45_1" />
+
+    <!-- Bottom 3-Column Telemetry Strip (FUEL | RANGE | BOOST) -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:text="Fuel 78% (490 km)  •  Battery 96%"
-        android:textColor="#E2E8F0"
-        android:textSize="12sp"
-        android:textStyle="bold" />
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal"
+        android:weightSum="3">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="FUEL"
+                android:textColor="#9EA5B5"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_fuel_val"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="78%"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="RANGE"
+                android:textColor="#9EA5B5"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_range_val"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="490 km"
+                android:textColor="#F6DFA0"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="BOOST"
+                android:textColor="#9EA5B5"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_boost_val"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="1.2 BAR"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
 
 </LinearLayout>
