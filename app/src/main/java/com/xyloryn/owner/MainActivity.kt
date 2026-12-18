@@ -332,7 +332,7 @@ class MainActivity : FragmentActivity() {
                                             engineRunning = uiState.vehicleStatus.engineRunning,
                                             onPrepareCarForTrip = {
                                                 if (!uiState.vehicleStatus.engineRunning) {
-                                                    viewModel.toggleEngine()
+                                                    viewModel.toggleEngineStart()
                                                 }
                                             },
                                             contentPadding = innerPadding
