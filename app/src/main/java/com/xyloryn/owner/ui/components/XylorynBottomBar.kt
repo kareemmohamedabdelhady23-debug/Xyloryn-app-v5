@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -58,7 +59,7 @@ fun XylorynBottomBar(
             .background(barBg)
             .navigationBarsPadding()
     ) {
-        HorizontalDivider(color = Color(0x28E6C875), thickness = 0.75.dp)
+        HorizontalDivider(color = Color(0x33E6C875), thickness = 0.75.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -134,11 +135,14 @@ private fun DockedTabItem(
         modifier = modifier
             .background(
                 if (selected) {
-                    Brush.verticalGradient(
-                        listOf(
-                            activeColor.copy(alpha = 0.16f),
+                    Brush.radialGradient(
+                        colors = listOf(
+                            activeColor.copy(alpha = 0.28f),
+                            activeColor.copy(alpha = 0.08f),
                             Color.Transparent
-                        )
+                        ),
+                        center = Offset(110f, 0f),
+                        radius = 180f
                     )
                 } else {
                     Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
@@ -149,20 +153,32 @@ private fun DockedTabItem(
                 indication = null,
                 onClick = onClick
             )
-            .padding(bottom = 8.dp),
+            .padding(bottom = 10.dp),
         contentAlignment = Alignment.TopCenter
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Top
         ) {
-            // Glowing top gold indicator bar for active tab
+            // Soft glowing gold top indicator bar
             Box(
                 modifier = Modifier
-                    .width(if (selected) 36.dp else 0.dp)
-                    .height(2.5.dp)
-                    .clip(RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp))
-                    .background(if (selected) activeColor else Color.Transparent)
+                    .width(if (selected) 42.dp else 0.dp)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp))
+                    .background(
+                        if (selected) {
+                            Brush.horizontalGradient(
+                                listOf(
+                                    Color(0xFFD6B05A),
+                                    Color(0xFFFBE7A6),
+                                    Color(0xFFD6B05A)
+                                )
+                            )
+                        } else {
+                            Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
+                        }
+                    )
             )
             Spacer(modifier = Modifier.height(7.dp))
             Icon(

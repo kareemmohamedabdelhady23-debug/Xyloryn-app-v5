@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Luggage
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Route
@@ -56,6 +57,11 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -89,6 +95,7 @@ fun HomeScreen(
     engineWarmupSeconds: Int,
     onToggleLights: () -> Unit,
     onToggleEngine: () -> Unit,
+    onToggleTrunk: () -> Unit = {},
     sentryMode: Boolean = false,
     valetMode: Boolean = false,
     guestKeyCode: String? = null,
@@ -400,6 +407,8 @@ fun HomeScreen(
                     label = if (status.doorsLocked) (if (isAr) "مقفل / فتح" else "LOCK / UNLOCK") else (if (isAr) "مفتوح / قفل" else "UNLOCK / LOCK"),
                     active = !status.doorsLocked,
                     gold = gold,
+                    isLeft = true,
+                    isTop = true,
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         flashPulse = true
@@ -407,11 +416,17 @@ fun HomeScreen(
                     }
                 )
                 FlankCommandButton(
-                    icon = Icons.Rounded.Map,
-                    label = if (isAr) "الخريطة" else "MAP",
-                    active = false,
+                    icon = Icons.Rounded.Luggage,
+                    label = if (status.trunkOpen) (if (isAr) "الشنطة مفتوحة" else "TRUNK OPEN") else (if (isAr) "الشنطة" else "TRUNK"),
+                    active = status.trunkOpen,
                     gold = gold,
-                    onClick = onOpenMap
+                    isLeft = true,
+                    isTop = false,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        flashPulse = true
+                        onToggleTrunk()
+                    }
                 )
             }
 
@@ -562,6 +577,8 @@ fun HomeScreen(
                     },
                     active = status.headlightsOn || status.taillightsOn,
                     gold = gold,
+                    isLeft = false,
+                    isTop = true,
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onToggleLights()
@@ -572,6 +589,8 @@ fun HomeScreen(
                     label = if (isAr) "حالة المركبة" else "VEHICLE",
                     active = false,
                     gold = gold,
+                    isLeft = false,
+                    isTop = false,
                     onClick = onOpenVehicleHealth
                 )
             }
@@ -678,7 +697,7 @@ fun HomeScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(28.dp))
     }
 }
 
@@ -739,31 +758,91 @@ private fun HeroStatCapsule(
     }
 }
 
+private class WingButtonShape(
+    private val isLeft: Boolean,
+    private val isTop: Boolean
+) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val w = size.width
+        val h = size.height
+        val r = 14f * density.density
+        val curve = 16f * density.density
+        val path = Path().apply {
+            if (isLeft && isTop) {
+                moveTo(r, 0f)
+                lineTo(w, 0f)
+                quadraticTo(w - curve, h * 0.50f, w - curve * 0.45f, h)
+                lineTo(r, h)
+                quadraticTo(0f, h, 0f, h - r)
+                lineTo(0f, r)
+                quadraticTo(0f, 0f, r, 0f)
+            } else if (isLeft && !isTop) {
+                moveTo(r, 0f)
+                lineTo(w - curve * 0.45f, 0f)
+                quadraticTo(w - curve, h * 0.50f, w, h)
+                lineTo(r, h)
+                quadraticTo(0f, h, 0f, h - r)
+                lineTo(0f, r)
+                quadraticTo(0f, 0f, r, 0f)
+            } else if (!isLeft && isTop) {
+                moveTo(0f, 0f)
+                lineTo(w - r, 0f)
+                quadraticTo(w, 0f, w, r)
+                lineTo(w, h - r)
+                quadraticTo(w, h, w - r, h)
+                lineTo(curve * 0.45f, h)
+                quadraticTo(curve, h * 0.50f, 0f, 0f)
+            } else {
+                moveTo(curve * 0.45f, 0f)
+                lineTo(w - r, 0f)
+                quadraticTo(w, 0f, w, r)
+                lineTo(w, h - r)
+                quadraticTo(w, h, w - r, h)
+                lineTo(0f, h)
+                quadraticTo(curve, h * 0.50f, curve * 0.45f, 0f)
+            }
+            close()
+        }
+        return Outline.Generic(path)
+    }
+}
+
 @Composable
 private fun FlankCommandButton(
     icon: ImageVector,
     label: String,
     active: Boolean,
     gold: Color,
+    isLeft: Boolean = true,
+    isTop: Boolean = true,
     onClick: () -> Unit
 ) {
+    val shape = remember(isLeft, isTop) { WingButtonShape(isLeft = isLeft, isTop = isTop) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(66.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .height(68.dp)
+            .clip(shape)
             .background(
-                if (active) gold.copy(alpha = 0.16f) else Color(0xFF1F2229)
+                Brush.verticalGradient(
+                    if (active) listOf(gold.copy(alpha = 0.22f), gold.copy(alpha = 0.12f))
+                    else listOf(Color(0xFF242830), Color(0xFF1B1E24))
+                )
             )
             .border(
                 BorderStroke(
                     1.dp,
-                    if (active) gold.copy(alpha = 0.75f) else Color(0x28FFFFFF)
+                    if (active) gold.copy(alpha = 0.78f) else Color(0x2EFFFFFF)
                 ),
-                RoundedCornerShape(16.dp)
+                shape
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(
+                start = if (isLeft) 8.dp else 14.dp,
+                end = if (isLeft) 14.dp else 8.dp,
+                top = 8.dp,
+                bottom = 8.dp
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {

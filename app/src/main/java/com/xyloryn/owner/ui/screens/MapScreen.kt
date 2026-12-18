@@ -244,6 +244,7 @@ fun MapScreen(
                         val userPin = OsmMarker(mapView).apply {
                             position = originGeo
                             title = if (isAr) "موقعي الحالي" else "My Live Location"
+                            icon = createGoldPinDrawable(ctx, 0xFF141619.toInt(), 0xFFE6C875.toInt())
                             setAnchor(OsmMarker.ANCHOR_CENTER, OsmMarker.ANCHOR_BOTTOM)
                         }
                         mapView.overlays.add(userPin)
@@ -251,6 +252,7 @@ fun MapScreen(
                         val destPin = OsmMarker(mapView).apply {
                             position = destGeo
                             title = plan.destinationName
+                            icon = createGoldPinDrawable(ctx, 0xFFE6C875.toInt(), 0xFF141619.toInt())
                             setAnchor(OsmMarker.ANCHOR_CENTER, OsmMarker.ANCHOR_BOTTOM)
                         }
                         mapView.overlays.add(destPin)
@@ -545,4 +547,36 @@ private fun TravelModeChip(
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
         )
     }
+}
+
+private fun createGoldPinDrawable(context: android.content.Context, fillHex: Int, centerHex: Int): android.graphics.drawable.BitmapDrawable {
+    val density = context.resources.displayMetrics.density
+    val w = (30f * density).toInt().coerceAtLeast(30)
+    val h = (40f * density).toInt().coerceAtLeast(40)
+    val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bmp)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    val cx = w / 2f
+    val cy = w / 2f
+    val r = w * 0.42f
+
+    // Soft glow
+    paint.color = (0x55E6C875)
+    canvas.drawCircle(cx, cy, r * 1.15f, paint)
+
+    // Pin body
+    paint.color = fillHex
+    val path = android.graphics.Path().apply {
+        addCircle(cx, cy, r, android.graphics.Path.Direction.CW)
+        moveTo(cx - r * 0.72f, cy + r * 0.55f)
+        lineTo(cx, h - 2f * density)
+        lineTo(cx + r * 0.72f, cy + r * 0.55f)
+        close()
+    }
+    canvas.drawPath(path, paint)
+
+    // Center dot
+    paint.color = centerHex
+    canvas.drawCircle(cx, cy, r * 0.42f, paint)
+    return android.graphics.drawable.BitmapDrawable(context.resources, bmp)
 }

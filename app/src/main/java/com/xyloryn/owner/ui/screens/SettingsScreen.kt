@@ -71,6 +71,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import com.xyloryn.owner.R
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -229,139 +235,364 @@ fun SettingsScreen(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 6.dp, bottom = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column {
-                Text(
-                    text = s.settingsTitle,
-                    color = colors.textPrimary,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.ExtraBold
+        // Brand Header (XYLORYN V7) matching reference
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AccountCircle,
+                    contentDescription = ownerName,
+                    tint = Color(0xFFB5BAC6),
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .clickable { selectedTabIndex = SettingsTab.ACCOUNT_API.ordinal }
                 )
-                Text(
-                    text = if (isAr) "إعدادات XYLORYN • V7" else "XYLORYN System Preferences • V7",
-                    color = colors.textSecondary,
-                    fontSize = 12.sp
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "XYLORYN",
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 2.5.sp
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFFE6C875))
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "V7",
+                            color = Color(0xFF141619),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = Icons.Rounded.Notifications,
+                    contentDescription = "Notifications",
+                    tint = Color(0xFFB5BAC6),
+                    modifier = Modifier
+                        .size(25.dp)
+                        .clip(CircleShape)
+                        .clickable { selectedTabIndex = SettingsTab.NOTIFICATIONS.ordinal }
                 )
             }
-            XylorynCompanyLogo(modifier = Modifier.size(42.dp))
+            Spacer(modifier = Modifier.height(6.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color.Transparent, Color(0x66E6C875), Color.Transparent)
+                        )
+                    )
+            )
         }
 
-        // Search Bar
-        OutlinedTextField(
-            value = settingsSearch,
-            onValueChange = { settingsSearch = it },
-            placeholder = {
-                Text(
-                    text = if (isAr) "ابحث في التبويبات..." else "Search settings tabs...",
-                    color = colors.textSecondary,
-                    fontSize = 13.sp
-                )
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Rounded.Search,
-                    contentDescription = null,
-                    tint = colors.accent
-                )
-            },
-            trailingIcon = {
-                if (settingsSearch.isNotEmpty()) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = null,
-                        tint = colors.textSecondary,
-                        modifier = Modifier.clickable { settingsSearch = "" }
-                    )
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(16.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = colors.accent,
-                unfocusedBorderColor = colors.glassBorder,
-                focusedTextColor = colors.textPrimary,
-                unfocusedTextColor = colors.textPrimary,
-                focusedContainerColor = colors.glassSurface,
-                unfocusedContainerColor = colors.glassSurface
-            ),
-            modifier = Modifier.fillMaxWidth()
-        )
+        // Section Title
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = if (isAr) "الإعدادات" else "SETTINGS",
+                color = Color.White,
+                fontSize = 25.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 2.sp
+            )
+            Text(
+                text = if (isAr) "تفضيلات المركبة والتطبيق" else "VEHICLE & APP PREFERENCES",
+                color = Color(0xFF9EA5B5),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 1.sp
+            )
+        }
 
-        // Vertical Real Settings List OR Selected Section Detail
+        // Grouped Obsidian-Gold Overview OR Selected Section Detail
         if (selectedTabIndex == null) {
-            LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 8.dp) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    val filteredTabs = tabs.mapIndexed { idx, tab -> idx to tab }.filter { (_, tab) ->
-                        settingsSearch.isBlank() ||
-                            tab.titleEn.contains(settingsSearch, ignoreCase = true) ||
-                            tab.titleAr.contains(settingsSearch, ignoreCase = true)
+            val gold = Color(0xFFE6C875)
+            val muted = Color(0xFF9EA5B5)
+
+            // Card 1: Owner Account Banner
+            LiquidGlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { selectedTabIndex = SettingsTab.ACCOUNT_API.ordinal },
+                highlightAccent = true,
+                contentPadding = 16.dp
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    XylorynCompanyLogo(
+                        modifier = Modifier
+                            .size(50.dp)
+                            .clip(CircleShape)
+                            .border(1.5.dp, gold.copy(alpha = 0.65f), CircleShape)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isAr) "حساب المالك" else "OWNER ACCOUNT",
+                            color = gold,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp
+                        )
+                        Text(
+                            text = "XYLORYN SUPER EDITION SP",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = if (vinNumber.isNotBlank()) "VIN • $vinNumber" else "CHASSIS #001",
+                            color = muted,
+                            fontSize = 11.sp
+                        )
                     }
-                    filteredTabs.forEachIndexed { pos, (idx, tab) ->
-                        val label = if (isAr) tab.titleAr else tab.titleEn
-                        val subtitle = when (tab) {
-                            SettingsTab.ACCOUNT_API -> if (isAr) "الملف الشخصي، الحسابات، ومفتاح API" else "Owner profile, linked accounts & Gemini API"
-                            SettingsTab.LANGUAGE -> language.nativeLabel
-                            SettingsTab.SECURITY -> if (isAr) "درع الحماية، البصمة، وقفل التطبيق" else "Security Shield, Biometric Launch & Passcode"
-                            SettingsTab.NOTIFICATIONS -> if (isAr) "المزامنة السحابية والتحكم عن بُعد" else "Cloud sync, Web Remote & MQTT alerts"
-                            SettingsTab.ABOUT_US -> "XYLORYN SUPER EDITION SP • V7"
-                            SettingsTab.CONTACT_US -> "support@xyloryn.com"
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(gold.copy(alpha = 0.16f))
+                            .border(1.dp, gold.copy(alpha = 0.65f), RoundedCornerShape(50))
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(Icons.Rounded.CheckCircle, null, tint = gold, modifier = Modifier.size(13.dp))
+                        Text(
+                            text = if (isAr) "موثّق" else "VERIFIED",
+                            color = gold,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            }
+
+            // Card 2: CONNECTION & SYNC
+            LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.Wifi, null, tint = gold, modifier = Modifier.size(16.dp))
+                        Text(
+                            text = if (isAr) "الاتصال والمزامنة" else "CONNECTION & SYNC",
+                            color = gold,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.2.sp
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(if (isAr) "التحكم عبر الويب (Web Remote)" else "Web Remote", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(if (isAr) "ربط فوري مع موقع السيارة" else "Live sync with remote web channel", color = muted, fontSize = 11.sp)
                         }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable { selectedTabIndex = idx }
-                                .padding(horizontal = 12.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
+                        Switch(
+                            checked = webRemoteEnabled,
+                            onCheckedChange = { onUpdateWebRemote(it, remotePairingCode) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = gold,
+                                uncheckedThumbColor = Color(0xFFB5BAC6),
+                                uncheckedTrackColor = Color(0xFF2B2F38)
+                            )
+                        )
+                    }
+                    HorizontalDivider(color = gold.copy(alpha = 0.16f), modifier = Modifier.padding(vertical = 6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { selectedTabIndex = SettingsTab.ACCOUNT_API.ordinal }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(if (isAr) "الحساب ومفتاح Gemini API" else "Account & Gemini API", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Icon(Icons.Rounded.ChevronRight, null, tint = muted, modifier = Modifier.size(18.dp))
+                    }
+                    HorizontalDivider(color = gold.copy(alpha = 0.16f), modifier = Modifier.padding(vertical = 6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { selectedTabIndex = SettingsTab.NOTIFICATIONS.ordinal }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(if (isAr) "الإشعارات والنغمات" else "Notifications & Chimes", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Icon(Icons.Rounded.ChevronRight, null, tint = muted, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+
+            // Card 3: APPEARANCE & SYSTEM
+            LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.Language, null, tint = gold, modifier = Modifier.size(16.dp))
+                        Text(
+                            text = if (isAr) "المظهر والنظام" else "APPEARANCE & SYSTEM",
+                            color = gold,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.2.sp
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { selectedTabIndex = SettingsTab.LANGUAGE.ordinal }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(if (isAr) "المظهر" else "Theme", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (isAr) "ذهبي داكن" else "Obsidian Gold", color = gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(Icons.Rounded.ChevronRight, null, tint = muted, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    HorizontalDivider(color = gold.copy(alpha = 0.16f), modifier = Modifier.padding(vertical = 6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { selectedTabIndex = SettingsTab.LANGUAGE.ordinal }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(if (isAr) "اللغة" else "Language", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(language.nativeLabel, color = gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(Icons.Rounded.ChevronRight, null, tint = muted, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    HorizontalDivider(color = gold.copy(alpha = 0.16f), modifier = Modifier.padding(vertical = 6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { selectedTabIndex = SettingsTab.LANGUAGE.ordinal }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(if (isAr) "الخلفيات" else "Wallpapers", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Image(
+                                painter = painterResource(id = R.drawable.car_angle_45_1),
+                                contentDescription = "Wallpaper",
+                                contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(RoundedCornerShape(11.dp))
-                                    .background(colors.accent.copy(alpha = 0.16f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = tab.icon,
-                                    contentDescription = null,
-                                    tint = colors.accent,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = label,
-                                    color = colors.textPrimary,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = subtitle,
-                                    color = colors.textSecondary,
-                                    fontSize = 11.sp
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.Rounded.ChevronRight,
-                                contentDescription = null,
-                                tint = colors.textSecondary,
-                                modifier = Modifier.size(20.dp)
+                                    .width(46.dp)
+                                    .height(26.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .border(1.dp, gold.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
                             )
+                            Icon(Icons.Rounded.ChevronRight, null, tint = muted, modifier = Modifier.size(18.dp))
                         }
-                        if (pos < filteredTabs.lastIndex) {
-                            HorizontalDivider(
-                                color = colors.glassBorder,
-                                modifier = Modifier.padding(horizontal = 12.dp)
+                    }
+                }
+            }
+
+            // Card 4: SECURITY & UPDATES
+            LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.Security, null, tint = gold, modifier = Modifier.size(16.dp))
+                        Text(
+                            text = if (isAr) "الأمان والتحديثات" else "SECURITY & UPDATES",
+                            color = gold,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.2.sp
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(if (isAr) "قفل البصمة" else "Biometric Lock", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Switch(
+                            checked = biometricEnabled,
+                            onCheckedChange = onToggleBiometric,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = gold,
+                                uncheckedThumbColor = Color(0xFFB5BAC6),
+                                uncheckedTrackColor = Color(0xFF2B2F38)
                             )
+                        )
+                    }
+                    HorizontalDivider(color = gold.copy(alpha = 0.16f), modifier = Modifier.padding(vertical = 6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { selectedTabIndex = SettingsTab.SECURITY.ordinal }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text(if (isAr) "إصدار البرنامج" else "Software Version", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text(if (isAr) "التطبيق محدّث لآخر نسخة" else "Up to date", color = muted, fontSize = 11.sp)
                         }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("V7.0.0", color = gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(Icons.Rounded.ChevronRight, null, tint = muted, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    HorizontalDivider(color = gold.copy(alpha = 0.16f), modifier = Modifier.padding(vertical = 6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { selectedTabIndex = SettingsTab.ABOUT_US.ordinal }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(if (isAr) "عن XYLORYN" else "About Us", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Icon(Icons.Rounded.ChevronRight, null, tint = muted, modifier = Modifier.size(18.dp))
+                    }
+                    HorizontalDivider(color = gold.copy(alpha = 0.16f), modifier = Modifier.padding(vertical = 6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { selectedTabIndex = SettingsTab.CONTACT_US.ordinal }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(if (isAr) "تواصل معنا" else "Contact Us", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text("support@xyloryn.com", color = gold, fontSize = 11.sp)
                     }
                 }
             }

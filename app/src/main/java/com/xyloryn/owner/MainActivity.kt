@@ -313,6 +313,7 @@ class MainActivity : FragmentActivity() {
                                             engineWarmupSeconds = uiState.engineWarmupSeconds,
                                             onToggleLights = viewModel::toggleAllLights,
                                             onToggleEngine = viewModel::toggleEngineStart,
+                                            onToggleTrunk = viewModel::toggleTrunk,
                                             sentryMode = uiState.sentryMode,
                                             valetMode = uiState.valetMode,
                                             guestKeyCode = uiState.guestKeyCode,

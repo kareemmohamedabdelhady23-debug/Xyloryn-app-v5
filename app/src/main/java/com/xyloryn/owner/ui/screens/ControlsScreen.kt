@@ -356,6 +356,20 @@ fun ControlsScreen(
                                 )
                             )
                     )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        bg,
+                                        Color.Transparent,
+                                        Color.Transparent,
+                                        bg
+                                    )
+                                )
+                            )
+                    )
                 }
 
                 // 3 Compact Status Chips (DOORS | FUEL | TRUNK)
@@ -890,8 +904,9 @@ private fun CurvedTempArcSlider(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            val startX = 12f
-            val endX = w - 12f
+            val pad = 16.dp.toPx()
+            val startX = pad
+            val endX = w - pad
             val baseY = h * 0.72f
             val peakY = h * 0.16f
 
